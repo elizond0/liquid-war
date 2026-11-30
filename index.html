@@ -3,35 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="build" content="v9.0.0 · 2026-11-28 18:55">
+<meta name="build" content="v9.0.1 · 2026-11-30 17:56">
 <link rel="icon" href="data:,">
 <title>液态战争 · LIQUID WAR.IO</title>
 <style>
   :root{
     --bg:#0B0D11; --panel:#12151B; --line:#343A46; --line-soft:#242A34;
-    --ink:#DCD9D0; --dim:#9499A4; --faint:#6B7180; --accent:#E8A33D;
+    --ink:#E6E3DB; --dim:#A8AEBB; --faint:#8A90A0; --accent:#E8A33D;
     --serif:Georgia,"Songti SC","STSong",serif;
     --sans:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
     --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
   }
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--ink);min-height:100%}
-  body{font-family:var(--sans);font-size:14px;-webkit-text-size-adjust:100%}
+  body{font-family:var(--sans);font-size:16px;-webkit-text-size-adjust:100%}
   button,input,select{font-family:var(--mono)}
   .hidden{display:none !important}
   .shell{max-width:1600px;margin:0 auto;padding:22px 20px 16px;min-height:100vh;display:flex;flex-direction:column}
   header{border-bottom:1px solid var(--line);padding-bottom:12px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
   h1{font:700 30px/1 var(--serif);letter-spacing:.06em;margin:0}
-  h1 small{font:10px/1 var(--mono);letter-spacing:.24em;color:var(--dim);display:block;margin-top:7px}
-  .tag{font:11px/1.5 var(--mono);color:var(--dim);margin-left:auto;text-align:right;max-width:42ch}
+  h1 small{font:12px/1 var(--mono);letter-spacing:.24em;color:var(--dim);display:block;margin-top:7px}
+  .tag{font:13px/1.5 var(--mono);color:var(--dim);margin-left:auto;text-align:right;max-width:42ch}
   main{flex:1;display:flex;align-items:center;justify-content:center;padding:22px 0}
   .view{width:100%;max-width:1500px}
   .panel{border:1px solid var(--line);background:var(--panel);padding:22px 24px}
-  .phead{font:10px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--faint);margin:0 0 16px}
+  .phead{font:12px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--faint);margin:0 0 16px}
   .menu{display:flex;flex-direction:column;gap:10px;max-width:420px;margin:0 auto}
   .menu .name{display:flex;align-items:center;gap:10px;margin-bottom:6px}
-  .menu .name label{font:11px/1 var(--mono);color:var(--dim);letter-spacing:.14em;text-transform:uppercase}
-  .menu input[type=text]{flex:1;background:var(--bg);border:1px solid var(--line);color:var(--ink);padding:10px 12px;font-size:14px;outline:none}
+  .menu .name label{font:13px/1 var(--mono);color:var(--dim);letter-spacing:.14em;text-transform:uppercase}
+  .menu input[type=text]{flex:1;background:var(--bg);border:1px solid var(--line);color:var(--ink);padding:10px 12px;font-size:16px;outline:none}
   .menu input[type=text]:focus{border-color:var(--accent)}
   .btn{background:transparent;border:1px solid var(--line);color:var(--ink);padding:12px 14px;font:13px/1 var(--mono);letter-spacing:.05em;cursor:pointer;text-align:left;display:flex;justify-content:space-between;align-items:center}
   .btn:hover{background:var(--ink);color:var(--bg)}
@@ -41,21 +41,21 @@
   .btn:hover .arrow{color:inherit}
   .setup{display:grid;grid-template-columns:1fr 1fr;gap:22px}
   .col{min-width:0}
-  .sect{font:10px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin:0 0 12px;border-bottom:1px solid var(--line-soft);padding-bottom:8px}
+  .sect{font:12px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin:0 0 12px;border-bottom:1px solid var(--line-soft);padding-bottom:8px}
   .slot{display:grid;grid-template-columns:12px 1fr 108px;gap:9px;align-items:center;margin-bottom:7px}
   .slot .sw{width:12px;height:12px;display:block;border:1px solid rgba(255,255,255,.15)}
   .slot .nm{font:12px/1 var(--mono)}
   .slot .modes{display:flex;gap:3px}
-  .slot .modes button{flex:1;background:transparent;border:1px solid var(--line);color:var(--dim);padding:5px 0;font:10px/1 var(--mono);cursor:pointer}
+  .slot .modes button{flex:1;background:transparent;border:1px solid var(--line);color:var(--dim);padding:5px 0;font:12px/1 var(--mono);cursor:pointer}
   .slot .modes button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   .rule-row{display:grid;grid-template-columns:88px 1fr 30px;gap:9px;align-items:center;margin-bottom:10px}
-  .rule-row label{font:11px/1 var(--mono);color:var(--dim)}
+  .rule-row label{font:13px/1 var(--mono);color:var(--dim)}
   .rule-row output{font:12px/1 var(--mono);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
   input[type=range]{width:100%;height:2px;background:var(--line);appearance:none;-webkit-appearance:none;outline:none;cursor:pointer}
   input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:11px;height:15px;background:var(--accent);border:0;cursor:pointer}
   input[type=range]::-moz-range-thumb{width:11px;height:15px;background:var(--accent);border:0;border-radius:0;cursor:pointer}
   .maps{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-height:210px;overflow:auto;padding-right:4px}
-  .mapcard{border:1px solid var(--line);background:var(--bg);padding:8px;cursor:pointer;font:10px/1.3 var(--mono);color:var(--dim)}
+  .mapcard{border:1px solid var(--line);background:var(--bg);padding:8px;cursor:pointer;font:12px/1.3 var(--mono);color:var(--dim)}
   .mapcard.on{border-color:var(--accent);color:var(--ink)}
   .mapcard canvas{width:100%;height:auto;display:block;margin-bottom:6px;image-rendering:pixelated;background:#0B0D11}
   .actions{display:flex;gap:9px;margin-top:18px}
@@ -67,45 +67,45 @@
   .pausebox,.resultbox{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(11,13,17,.92);line-height:1.4}
   .pausebox h3,.resultbox h3{font:700 30px/1 var(--serif);letter-spacing:.08em;margin:0}
   .pausebox .btn,.resultbox .btn{min-width:230px;text-align:center;justify-content:center}
-  .resultbox .win{font:11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+  .resultbox .win{font:13px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
   .side{border-left:1px solid var(--line);padding-left:14px;min-width:0}
   .clock{font:22px/1 var(--mono);margin:0 0 3px;font-variant-numeric:tabular-nums}
-  .clock small{font-size:10px;color:var(--faint);letter-spacing:.14em}
+  .clock small{font-size:12px;color:var(--faint);letter-spacing:.14em}
   .team{display:grid;grid-template-columns:11px 1fr auto;gap:7px;align-items:center;margin-bottom:8px}
   .team .sw{width:11px;height:11px;display:block;border:1px solid rgba(255,255,255,.12)}
-  .team .nm{font:11px/1 var(--mono);color:var(--dim)}
-  .team .nm em{font-style:normal;color:var(--faint);font-size:9px;margin-left:4px}
+  .team .nm{font:13px/1 var(--mono);color:var(--dim)}
+  .team .nm em{font-style:normal;color:var(--dim);font-size:12px;margin-left:4px}
   .team .ct{font:12px/1 var(--mono);font-variant-numeric:tabular-nums}
   .team .bar{grid-column:2/4;height:2px;background:var(--line-soft);margin-top:-2px}
   .team .bar i{display:block;height:2px}
-  .keys{font:10px/1.7 var(--mono);color:var(--faint);margin-top:12px}
+  .keys{font:12px/1.7 var(--mono);color:var(--faint);margin-top:12px}
   .keys b{color:var(--dim);font-weight:400}
   /* ===== v8 新增控件 ===== */
   .pickrow{display:flex;gap:5px;flex-wrap:wrap}
-  .pickrow button{flex:1;min-width:52px;background:transparent;border:1px solid var(--line);color:var(--dim);padding:7px 4px;font:10px/1.2 var(--mono);cursor:pointer}
+  .pickrow button{flex:1;min-width:52px;background:transparent;border:1px solid var(--line);color:var(--dim);padding:7px 4px;font:12px/1.2 var(--mono);cursor:pointer}
   .pickrow button:hover{border-color:var(--accent);color:var(--ink)}
   .pickrow button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   .toggle-row{display:grid;grid-template-columns:1fr auto;gap:9px;align-items:center;margin-bottom:7px;padding:7px 9px;border:1px solid var(--line-soft);background:var(--bg);cursor:pointer}
   .toggle-row:hover{border-color:var(--line)}
-  .toggle-row span{font:11px/1.4 var(--mono);color:var(--dim)}
+  .toggle-row span{font:13px/1.4 var(--mono);color:var(--dim)}
   .toggle-row span b{font-weight:400;color:var(--ink)}
-  .toggle-row span small{display:block;font-size:9px;color:var(--faint);margin-top:2px}
+  .toggle-row span small{display:block;font-size:12px;color:var(--faint);margin-top:2px}
   .toggle-row i{width:28px;height:14px;border:1px solid var(--line);position:relative;display:block;transition:.15s}
   .toggle-row i:after{content:'';position:absolute;top:1px;left:1px;width:10px;height:10px;background:var(--faint);transition:.15s}
   .toggle-row.on i{background:var(--accent);border-color:var(--accent)}
   .toggle-row.on i:after{left:15px;background:var(--bg)}
   .dashbox{margin-top:14px}
   #levels{max-height:none}
-  .mapcard.locked{opacity:.75;cursor:not-allowed;background:#14161a}
+  .mapcard.locked{cursor:not-allowed;background:#14161a;color:var(--dim);border-color:var(--line)}
   .mapcard.cleared{border-color:var(--accent);color:var(--accent)}
   .dashbox .bar{height:4px;background:var(--line-soft)}
   .dashbox .bar i{display:block;height:4px;background:var(--accent);width:100%}
   .dash-hint{font:9px/1.5 var(--mono);color:var(--faint);margin:4px 0 0}
   .toasts{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;pointer-events:none;z-index:6;width:max-content;max-width:80%}
-  .toast{background:rgba(18,21,27,.95);border:1px solid var(--accent);color:var(--ink);font:11px/1.3 var(--mono);padding:8px 14px;letter-spacing:.06em;transition:opacity .25s;animation:toastIn .25s ease-out}
+  .toast{background:rgba(18,21,27,.95);border:1px solid var(--accent);color:var(--ink);font:13px/1.3 var(--mono);padding:8px 14px;letter-spacing:.06em;transition:opacity .25s;animation:toastIn .25s ease-out}
   @keyframes toastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
   .resultbox{overflow:auto;padding:14px 0}
-  .stats-table{font:10px/1.7 var(--mono);color:var(--dim);max-width:420px;margin:4px auto 0;display:grid;grid-template-columns:auto 1fr;gap:2px 14px;text-align:left}
+  .stats-table{font:12px/1.7 var(--mono);color:var(--dim);max-width:420px;margin:4px auto 0;display:grid;grid-template-columns:auto 1fr;gap:2px 14px;text-align:left}
   .stats-table b{color:var(--ink);font-weight:400;text-align:right}
   .stats-table b.wide{text-align:left;word-break:break-all}
   .share{position:absolute;left:0;right:0;bottom:0;height:8px;display:flex;background:var(--line-soft)}
@@ -118,29 +118,29 @@
   .about h2{font:700 17px/1 var(--serif);color:var(--ink);margin:20px 0 8px}
   .about p{margin:0 0 10px}
   .about code{font:12px/1 var(--mono);color:var(--accent)}
-  .note{font:10px/1.5 var(--mono);color:var(--faint);margin-top:14px}
+  .note{font:12px/1.5 var(--mono);color:var(--faint);margin-top:14px}
   /* v4 战术预设 / 模式选择 / 据点HUD / 地形图例 */
   .tactics{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}
-  .tactics button{background:transparent;border:1px solid var(--line);color:var(--dim);padding:5px 9px;font:10px/1 var(--mono);cursor:pointer}
+  .tactics button{background:transparent;border:1px solid var(--line);color:var(--dim);padding:5px 9px;font:12px/1 var(--mono);cursor:pointer}
   .tactics button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
   .modesel{display:flex;gap:5px;margin-bottom:14px}
-  .modesel button{flex:1;background:transparent;border:1px solid var(--line);color:var(--dim);padding:8px 0;font:10px/1.3 var(--mono);cursor:pointer}
+  .modesel button{flex:1;background:transparent;border:1px solid var(--line);color:var(--dim);padding:8px 0;font:12px/1.3 var(--mono);cursor:pointer}
   .modesel button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-  .modesel button small{display:block;color:var(--faint);font-size:9px;margin-top:4px}
+  .modesel button small{display:block;color:var(--dim);font-size:12px;margin-top:4px}
   .modesel button.on small{color:var(--bg);opacity:.7}
-  .legend{display:flex;gap:10px;flex-wrap:wrap;font:10px/1 var(--mono);color:var(--faint);margin-top:8px}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;font:12px/1 var(--mono);color:var(--faint);margin-top:8px}
   .legend span{display:inline-flex;align-items:center;gap:4px}
   .legend i{width:9px;height:9px;display:inline-block;border:1px solid rgba(255,255,255,.15)}
-  .hold{font:10px/1.4 var(--mono);color:var(--dim);margin:12px 0 4px}
+  .hold{font:12px/1.4 var(--mono);color:var(--dim);margin:12px 0 4px}
   .hold .bar{height:3px;background:var(--line-soft);margin-top:5px}
   .hold .bar i{display:block;height:3px;transition:width .12s linear}
-  .split-tip{font:10px/1.5 var(--mono);color:var(--accent);margin-top:8px}
+  .split-tip{font:12px/1.5 var(--mono);color:var(--accent);margin-top:8px}
   /* v6 游戏内地形实时提示 */
   .terrain-now{display:inline-flex;align-items:center;gap:7px;font:13px/1 var(--mono);color:var(--ink)}
   .terrain-now i{width:13px;height:13px;display:inline-block;border:1px solid rgba(255,255,255,.22)}
-  .terrain-desc{font:10px/1.55 var(--mono);color:var(--dim);margin:7px 0 0;min-height:31px}
+  .terrain-desc{font:12px/1.55 var(--mono);color:var(--dim);margin:7px 0 0;min-height:31px}
   .game-legend{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:9px}
-  footer{border-top:1px solid var(--line);padding-top:9px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font:10px/1.4 var(--mono);color:var(--faint)}
+  footer{border-top:1px solid var(--line);padding-top:9px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font:12px/1.4 var(--mono);color:var(--faint)}
   @media(max-width:820px){
     .setup{grid-template-columns:1fr}
     .gamewrap{grid-template-columns:1fr;gap:10px}
@@ -155,7 +155,7 @@
   }
   @media(max-width:420px){
     .shell{padding:14px 11px 12px}
-    h1{font-size:24px}
+    h1{font-size:28px}
     .panel{padding:16px}
     .countdown{font-size:60px}
   }
@@ -246,7 +246,7 @@
           <div class="resultbox hidden" id="resultbox">
             <span class="win" id="result-reason">DOMINATION</span>
             <h3 id="result-title">WIN</h3>
-            <div id="result-detail" style="font:11px/1.7 var(--mono);color:var(--dim);text-align:center"></div>
+            <div id="result-detail" style="font:13px/1.7 var(--mono);color:var(--dim);text-align:center"></div>
             <div class="stats" id="result-stats"></div>
             <p class="split-tip hidden" id="result-campaign"></p>
             <button class="btn" id="btn-again">Play Again</button>
@@ -326,7 +326,7 @@
   </main>
 
   <footer>
-    <span data-build>v9.0.0 · 2026-11-28 18:55</span>
+    <span data-build>v9.0.1 · 2026-11-30 17:56</span>
     <span>LW5 战斗模型 · 12 方向梯度 · 确定性单测</span>
   </footer>
 </div>
@@ -1323,7 +1323,7 @@
       var locked=Lv.id>campaign.unlocked, cleared=campaign.cleared.indexOf(Lv.id)>=0;
       var card=document.createElement('div'); card.className='mapcard'+(locked?' locked':'')+(cleared?' cleared':'');
       card.innerHTML='<div style="font:20px/1.4 var(--mono);color:'+(locked?'#6b7280':(cleared?'#E8A33D':'#e5e7eb'))+'">'+Lv.id+'</div>'+
-        '<div>'+Lv.name+'</div><div style="font:10px/1.4 var(--mono);color:var(--faint)">'+Lv.desc+' · '+Lv.teams+'队 · '+fmt(Lv.time)+'</div>';
+        '<div>'+Lv.name+'</div><div style="font:12px/1.4 var(--mono);color:var(--dim)">'+Lv.desc+' · '+Lv.teams+'队 · '+fmt(Lv.time)+'</div>';
       if(!locked) card.onclick=function(){ startLevel(Lv.id); };
       box.appendChild(card);
     });
