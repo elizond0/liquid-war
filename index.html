@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="build" content="v9.0.1 · 2026-11-30 17:56">
+<meta name="build" content="v9.0.2 · 2026-12-01 16:35">
 <link rel="icon" href="data:,">
 <title>液态战争 · LIQUID WAR.IO</title>
 <style>
@@ -18,6 +18,12 @@
   html,body{margin:0;background:var(--bg);color:var(--ink);min-height:100%}
   body{font-family:var(--sans);font-size:16px;-webkit-text-size-adjust:100%}
   button,input,select{font-family:var(--mono)}
+  .btn .ico{display:inline-block;width:13px;height:13px;margin-right:8px;vertical-align:-2px;flex:none}
+  .ico-bolt{background:currentColor;clip-path:polygon(50% 0,100% 0,68% 38%,100% 38%,32% 100%,52% 55%,12% 55%)}
+  .ico-flag{position:relative;border-left:2px solid currentColor;height:14px;width:2px;margin-left:2px}
+  .ico-flag::after{content:'';position:absolute;left:2px;top:0;width:10px;height:9px;background:currentColor;clip-path:polygon(0 0,100% 0,78% 50%,100% 100%,0 100%)}
+  .ico-dice{border:2px solid currentColor;border-radius:3px;position:relative;width:12px;height:12px}
+  .ico-dice::after{content:'';position:absolute;inset:2px;background:currentColor;clip-path:polygon(0 0,25% 0,25% 25%,0 25%,0 0,75% 0,100% 0,100% 25%,75% 25%,75% 0,0 75%,25% 75%,25% 100%,0 100%,0 75%,75% 75%,100% 75%,100% 100%,75% 100%,75% 75%)}
   .hidden{display:none !important}
   .shell{max-width:1600px;margin:0 auto;padding:22px 20px 16px;min-height:100vh;display:flex;flex-direction:column}
   header{border-bottom:1px solid var(--line);padding-bottom:12px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
@@ -65,7 +71,8 @@
   canvas#cv{display:block;width:100%;height:auto;background:var(--panel);touch-action:none;cursor:crosshair;image-rendering:auto;border:1px solid var(--line-soft)}
   .countdown{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(11,13,17,.82);font:700 84px/1 var(--serif);color:var(--accent);letter-spacing:.05em}
   .pausebox,.resultbox{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(11,13,17,.92);line-height:1.4}
-  .pausebox h3,.resultbox h3{font:700 30px/1 var(--serif);letter-spacing:.08em;margin:0}
+  .pausebox h3,.resultbox h3{font:700 30px/1 var(--serif);letter-spacing:.08em;margin:0;text-align:center;padding:0 8px}
+  @media(max-width:560px){.pausebox h3,.resultbox h3{font-size:22px}}
   .pausebox .btn,.resultbox .btn{min-width:230px;text-align:center;justify-content:center}
   .resultbox .win{font:13px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
   .side{border-left:1px solid var(--line);padding-left:14px;min-width:0}
@@ -107,7 +114,16 @@
   .resultbox{overflow:auto;padding:14px 0}
   .stats-table{font:12px/1.7 var(--mono);color:var(--dim);max-width:420px;margin:4px auto 0;display:grid;grid-template-columns:auto 1fr;gap:2px 14px;text-align:left}
   .stats-table b{color:var(--ink);font-weight:400;text-align:right}
-  .stats-table b.wide{text-align:left;word-break:break-all}
+  .stats-table b.wide{text-align:left;word-break:break-word;min-width:0}
+  .stats-table .ms-list{display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:flex-start}
+  .stats-table .ms-list span{background:var(--line-soft);padding:1px 7px;border-radius:10px;font-size:12px;white-space:nowrap}
+  @media(max-width:560px){
+    .stats-table{max-width:100%;font-size:11px;grid-template-columns:auto minmax(0,1fr)}
+    .pausebox,.resultbox{position:fixed;inset:0;z-index:50;padding:24px 16px;justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch}
+    .pausebox h3,.resultbox h3{font-size:24px}
+    .pausebox .btn,.resultbox .btn{min-width:0;width:100%;max-width:320px}
+    .result-detail,.stats-table,.resultbox p{width:100%;max-width:420px}
+  }
   .share{position:absolute;left:0;right:0;bottom:0;height:8px;display:flex;background:var(--line-soft)}
   .share i{display:block;height:100%}
   .opts{max-width:520px;margin:0 auto}
@@ -118,7 +134,7 @@
   .about h2{font:700 17px/1 var(--serif);color:var(--ink);margin:20px 0 8px}
   .about p{margin:0 0 10px}
   .about code{font:12px/1 var(--mono);color:var(--accent)}
-  .note{font:12px/1.5 var(--mono);color:var(--faint);margin-top:14px}
+  .note{font:12px/1.6 var(--mono);color:var(--faint);margin-top:14px;overflow-wrap:break-word}
   /* v4 战术预设 / 模式选择 / 据点HUD / 地形图例 */
   .tactics{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}
   .tactics button{background:transparent;border:1px solid var(--line);color:var(--dim);padding:5px 9px;font:12px/1 var(--mono);cursor:pointer}
@@ -174,10 +190,10 @@
         <p class="phead">Main Menu</p>
         <div class="menu">
           <div class="name"><label for="pname">Name</label><input id="pname" type="text" maxlength="12" value="Player"></div>
-          <button class="btn primary" id="btn-quick">⚡ 快速开始 <span class="arrow">→</span></button>
+          <button class="btn primary" id="btn-quick"><span class="ico ico-bolt"></span>快速开始 <span class="arrow">→</span></button>
           <button class="btn" id="btn-single">Single Player <span class="arrow">→</span></button>
-          <button class="btn" id="btn-campaign">🏁 关卡闯关 <span class="arrow">→</span></button>
-          <button class="btn" id="btn-random">🎲 随机对局 <span class="arrow">→</span></button>
+          <button class="btn" id="btn-campaign"><span class="ico ico-flag"></span>关卡闯关 <span class="arrow">→</span></button>
+          <button class="btn" id="btn-random"><span class="ico ico-dice"></span>随机对局 <span class="arrow">→</span></button>
           <button class="btn" id="btn-options">Options <span class="arrow">→</span></button>
           <button class="btn" id="btn-about">About <span class="arrow">→</span></button>
         </div>
@@ -247,7 +263,7 @@
             <span class="win" id="result-reason">DOMINATION</span>
             <h3 id="result-title">WIN</h3>
             <div id="result-detail" style="font:13px/1.7 var(--mono);color:var(--dim);text-align:center"></div>
-            <div class="stats" id="result-stats"></div>
+            <div class="stats-table" id="result-stats"></div>
             <p class="split-tip hidden" id="result-campaign"></p>
             <button class="btn" id="btn-again">Play Again</button>
             <button class="btn" id="btn-result-menu">Main Menu</button>
@@ -289,9 +305,9 @@
       <div class="panel opts">
         <p class="phead">Options</p>
         <div class="opt-row"><label for="opt-cursor">Cursor Speed</label><input type="range" id="opt-cursor" min="1" max="8" step="1" value="4"><output id="opt-cursor-v">4</output></div>
-        <div class="opt-row"><label for="opt-music">Music Volume</label><input type="range" id="opt-music" min="0" max="100" step="1" value="50"><output id="opt-music-v">50</output></div>
-        <div class="opt-row"><label for="opt-sfx">SFX Volume</label><input type="range" id="opt-sfx" min="0" max="100" step="1" value="70"><output id="opt-sfx-v">70</output></div>
-        <div class="opt-row"><label for="opt-water">Water Volume</label><input type="range" id="opt-water" min="0" max="100" step="1" value="15"><output id="opt-water-v">15</output></div>
+        <div class="opt-row"><label for="opt-music">Music Volume</label><input type="range" id="opt-music" min="0" max="100" step="1" value="0"><output id="opt-music-v">0</output></div>
+        <div class="opt-row"><label for="opt-sfx">SFX Volume</label><input type="range" id="opt-sfx" min="0" max="100" step="1" value="0"><output id="opt-sfx-v">0</output></div>
+        <div class="opt-row"><label for="opt-water">Water Volume</label><input type="range" id="opt-water" min="0" max="100" step="1" value="0"><output id="opt-water-v">0</output></div>
         <div class="actions"><button class="btn" id="btn-opts-back">← Back</button></div>
       </div>
     </section>
@@ -326,7 +342,7 @@
   </main>
 
   <footer>
-    <span data-build>v9.0.1 · 2026-11-30 17:56</span>
+    <span data-build>v9.0.2 · 2026-12-01 16:35</span>
     <span>LW5 战斗模型 · 12 方向梯度 · 确定性单测</span>
   </footer>
 </div>
@@ -1282,8 +1298,12 @@
   function loadOpts() {
     try {
       var s = JSON.parse(localStorage.getItem('lw2opts') || 'null') || {};
-      return { cursor: s.cursor||4, music: s.music===undefined?50:s.music, sfx: s.sfx===undefined?70:s.sfx, water: s.water===undefined?15:s.water };
-    } catch (e) { return { cursor:4, music:50, sfx:70, water:15 }; }
+      // v9.0.2：音频默认关闭。旧存档若仍带旧默认值(50/70/15)视为未主动设置，一并归零；用户显式调过的值尊重保留
+      return { cursor: s.cursor||4,
+        music: s.music===undefined?0:(s.music===50?0:s.music),
+        sfx: s.sfx===undefined?0:(s.sfx===70?0:s.sfx),
+        water: s.water===undefined?0:(s.water===15?0:s.water) };
+    } catch (e) { return { cursor:4, music:0, sfx:0, water:0 }; }
   }
   function saveOpts() { try { localStorage.setItem('lw2opts', JSON.stringify(opts)); } catch (e) {} }
   // ===== v9 关卡闯关：12 关递进，进度存 localStorage =====
@@ -1368,6 +1388,7 @@
   // ===== Web Audio 程序化音效（零素材） =====
   function ensureAudio() {
     if (audio) return audio;
+    if (opts.music<=0 && opts.sfx<=0 && opts.water<=0) return null; // 全部静音时不建立音频上下文
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     var ac = new AC();
@@ -1753,6 +1774,8 @@
   }
   function endGame() {
     finished=true;
+    // v9.0.2：结算时清空战斗中的里程碑 toast，避免与结算页里程碑列表重复堆叠
+    var toastBox=$('toasts'); if (toastBox) toastBox.innerHTML='';
     var r=world.result, win=world.teams[r.winner];
     $('result-reason').textContent=r.reason==='domination'?'DOMINATION':(r.reason==='stronghold'?'据点占领':'TIME OUT');
     $('result-title').textContent=win.name+(win.isAI?' (CPU)':' (YOU)')+' WINS';
@@ -1760,14 +1783,16 @@
     var used=Math.round((180-world.timeLeft));
     $('result-detail').innerHTML='占比 '+share+'% · 用时 '+used+' 秒<br>'+world.teams.map(function(tm,i){return tm.name+' '+world.counts[i];}).join(' · ');
     // P2-1 战斗结算统计页
-    var ms=world.milestones.map(function(x){return x.text;}).join('、')||'无';
+    var msHtml=world.milestones.length
+      ? '<div class="ms-list">'+world.milestones.map(function(x){return '<span>'+x.text+'</span>';}).join('')+'</div>'
+      : '<span>无</span>';
     $('result-stats').innerHTML=
       '<span>本局种子</span><b>'+(window.__lwSeed||0)+'</b>'+
       '<span>攻击次数</span><b>'+world.stats.attacks+'</b>'+
       '<span>同化次数</span><b>'+world.stats.converts+'</b>'+
       '<span>友军治疗</span><b>'+world.stats.heals+'</b>'+
       '<span>传送次数</span><b>'+world.stats.teleports+'</b>'+
-      '<span>里程碑</span><b class="wide">'+ms+'</b>';
+      '<span>里程碑</span><b class="wide">'+msHtml+'</b>';
     var campBox=$('result-campaign'); campBox.classList.add('hidden');
     if (currentLevel) {
       var winLv=goalMet(world,currentLevel);
@@ -1776,8 +1801,8 @@
       saveCampaign();
       campBox.classList.remove('hidden');
       campBox.textContent=winLv
-        ? ('🏁 第 '+currentLevel.id+' 关通过！'+(currentLevel.id<LEVEL_DEFS.length?('已解锁第 '+(currentLevel.id+1)+' 关'):'全部关卡通关'))
-        : ('🏁 第 '+currentLevel.id+' 关未达标：'+currentLevel.desc+'。可再次挑战。');
+        ? ('◆ 第 '+currentLevel.id+' 关通过！'+(currentLevel.id<LEVEL_DEFS.length?('已解锁第 '+(currentLevel.id+1)+' 关'):'全部关卡通关'))
+        : ('◆ 第 '+currentLevel.id+' 关未达标：'+currentLevel.desc+'。可再次挑战。');
     }
     $('resultbox').classList.remove('hidden');
     sfx(r.winner===0?'win':'lose');
