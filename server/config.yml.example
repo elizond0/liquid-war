@@ -1,0 +1,14 @@
+# Cloudflare 命名隧道配置模板
+# 在 Cloudflare Zero Trust 控制台创建隧道后，把 UUID 与域名替换为实际值，
+# 保存为 config.yml 并用 `cloudflared tunnel --config config.yml ingress validate` 校验。
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: /root/.cloudflared/REPLACE_WITH_TUNNEL_UUID.json
+
+ingress:
+  - hostname: lw.example.com
+    service: http://lw-server:8789
+    originRequest:
+      httpHostHeader: lw.example.com
+  - hostname: lw-ws.example.com
+    service: http://lw-server:8788
+  - service: http_status:404
