@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>液态战争 · 联机对战（第一阶段）</title>
+<style>
+  :root{--bg:#0B0D11;--panel:#12151B;--line:#343A46;--ink:#E6E3DB;--dim:#A8AEBB;--accent:#E8A33D}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-size:16px}
+  .wrap{max-width:1200px;margin:0 auto;padding:20px}
+  h1{font-size:28px;margin:0 0 4px} h1 small{display:block;font:12px/1.5 monospace;color:var(--dim);letter-spacing:.2em;margin-top:6px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;margin-top:16px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+  input,button{font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#1a1206;border-color:var(--accent);font-weight:700}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  canvas{width:100%;height:auto;background:#0B0D11;border:1px solid var(--line);display:block;image-rendering:auto;touch-action:none}
+  .status{font:13px/1.6 monospace;color:var(--dim);margin-top:8px}
+  .badge{display:inline-block;padding:3px 10px;border:1px solid var(--line);border-radius:20px;font:12px monospace;color:var(--dim)}
+  .badge.on{color:var(--accent);border-color:var(--accent)}
+  .hidden{display:none!important}
+  .grid{display:grid;grid-template-columns:1fr 260px;gap:16px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .kv{font:13px/1.8 monospace;color:var(--dim)}
+  .kv b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>液态战争 · 联机对战<small>LIQUID WAR · ONLINE · PHASE 1</small></h1>
+
+  <div class="panel" id="lobby">
+    <p style="margin:0 0 8px;color:var(--dim)">服务端地址（wss）：</p>
+    <div class="row">
+      <input id="url" style="flex:1;min-width:260px" value="ws://127.0.0.1:8788/ws" placeholder="ws:// 或 wss:// ... /ws">
+    </div>
+    <div class="row">
+      <button class="primary" id="btn-create">创建房间</button>
+      <input id="code" maxlength="6" placeholder="输入6位房间码" style="width:170px">
+      <button id="btn-join">加入房间</button>
+      <span class="badge" id="conn">未连接</span>
+    </div>
+    <p class="status" id="lobby-status">创建房间后把房间码发给对方；两端打开同一页面、同一服务端地址。</p>
+  </div>
+
+  <div class="grid hidden" id="battle">
+    <div class="panel" style="margin-top:0">
+      <canvas id="cv" width="800" height="500"></canvas>
+      <p class="status" id="battle-status">等待同步…</p>
+    </div>
+    <div class="panel" style="margin-top:0">
+      <p class="kv">房间 <b id="rm-code">—</b></p>
+      <p class="kv">座位 <b id="rm-seat">—</b></p>
+      <p class="kv">种子 <b id="rm-seed">—</b></p>
+      <p class="kv">Tick <b id="rm-tick">—</b></p>
+      <p class="kv">RTT <b id="rm-rtt">—</b></p>
+      <p class="kv">你的队伍 <b id="rm-team">—</b></p>
+      <div id="forces" style="margin-top:12px"></div>
+      <button id="btn-leave" style="margin-top:16px;width:100%">离开房间</button>
+    </div>
+  </div>
+</div>
+
+<script src="lw-browser.js"></script>
+<script>
+(function(){
+'use strict';
+var L = globalThis.LW2;
+var $ = function(id){ return document.getElementById(id); };
+var ws=null, seat=-1, code='', seed=0, snapshot=null, rtt=0;
+var canvas=$('cv'), ctx=canvas.getContext('2d');
+var pal = L.beadPalette();
+var imgData=null, buf32=null, scale=4, pal32=null;
+
+function buildPalette(){
+  // beadPalette 的 body/hi/lo 已是 abgr 数字（内核 abgr()），直接取用
+  pal32 = pal.map(function(level){ return level.map(function(c){ return c.body; }); });
+}
+buildPalette();
+
+function connect(url){
+  try { ws=new WebSocket(url); } catch(e){ $('lobby-status').textContent='地址无效：'+e.message; return; }
+  $('conn').textContent='连接中…';
+  ws.onopen=function(){ $('conn').textContent='已连接'; $('conn').className='badge on'; };
+  ws.onclose=function(){ $('conn').textContent='已断开'; $('conn').className='badge'; };
+  ws.onerror=function(){ $('lobby-status').textContent='连接失败，请检查地址与服务端是否运行。'; };
+  ws.onmessage=function(ev){
+    var m=JSON.parse(ev.data);
+    if(m.t==='joined'){
+      seat=m.seat; code=m.code; seed=m.seed;
+      $('lobby').classList.add('hidden'); $('battle').classList.remove('hidden');
+      $('rm-code').textContent=code; $('rm-seat').textContent=seat===0?'P1（红）':'P2（蓝）';
+      $('rm-seed').textContent=seed;
+      $('rm-team').textContent = seat===0?'琥珀（先手）':'赤陶（后手）';
+    } else if(m.t==='snap'){
+      snapshot=m; render(m);
+    } else if(m.t==='err'){
+      $('lobby-status').textContent='错误：'+m.m;
+    } else if(m.t==='pong'){
+      rtt=Date.now()-m.c; $('rm-rtt').textContent=rtt+' ms';
+    }
+  };
+}
+function send(o){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); }
+
+$('btn-create').onclick=function(){
+  var url=$('url').value.trim();
+  if(ws) ws.close();
+  // 需要等 OPEN 后再发 create
+  connect(url);
+  var iv=setInterval(function(){
+    if(ws&&ws.readyState===1){ clearInterval(iv); send({t:'create',opts:{teams:2,map:'open'}}); }
+    else if(ws&&ws.readyState===3){ clearInterval(iv); }
+  },100);
+};
+$('btn-join').onclick=function(){
+  var url=$('url').value.trim(), c=$('code').value.trim().toUpperCase();
+  if(c.length!==6){ $('lobby-status').textContent='请输入6位房间码'; return; }
+  if(ws) ws.close();
+  connect(url);
+  var iv=setInterval(function(){
+    if(ws&&ws.readyState===1){ clearInterval(iv); send({t:'join',code:c}); }
+    else if(ws&&ws.readyState===3){ clearInterval(iv); }
+  },100);
+};
+$('btn-leave').onclick=function(){
+  send({t:'leave'}); if(ws) ws.close();
+  $('battle').classList.add('hidden'); $('lobby').classList.remove('hidden');
+  snapshot=null; seat=-1;
+};
+
+// 鼠标指向 = 光标目标点（服务端权威，本地只发输入）
+canvas.addEventListener('mousemove',function(e){
+  if(!snapshot||seat<0) return;
+  var r=canvas.getBoundingClientRect();
+  var x=(e.clientX-r.left)/r.width*snapshot.gw;
+  var y=(e.clientY-r.top)/r.height*snapshot.gh;
+  send({t:'input',x:x,y:y});
+});
+canvas.addEventListener('touchmove',function(e){
+  if(!snapshot||seat<0) return;
+  var t=e.touches[0]; if(!t) return;
+  var r=canvas.getBoundingClientRect();
+  send({t:'input',x:(t.clientX-r.left)/r.width*snapshot.gw,y:(t.clientY-r.top)/r.height*snapshot.gh});
+  e.preventDefault();
+},{passive:false});
+
+setInterval(function(){ send({t:'ping',c:Date.now()}); },1000);
+
+function render(m){
+  var gw=m.gw, gh=m.gh, total=m.total;
+  if(!imgData || imgData.width!==gw*scale){ canvas.width=gw*scale; canvas.height=gh*scale; imgData=ctx.createImageData(gw*scale,gh*scale); buf32=new Uint32Array(imgData.data.buffer); }
+  buf32.fill(0xff0b0d11);
+  for(var i=0;i<total;i++){
+    var team=m.pteam[i]; if(team<0) continue;
+    var lv=m.hpLv[i]|0;
+    var col=pal32[team<0?pal32.length-1:team][lv]||pal32[0][0];
+    var px=m.px[i], py=m.py[i]; if(px<0||py<0||px>=gw||py>=gh) continue;
+    for(var sy=0;sy<scale;sy++) for(var sx=0;sx<scale;sx++){
+      var dx=sx-(scale-1)/2, dy=sy-(scale-1)/2;
+      if(dx*dx+dy*dy>(scale*0.46)*(scale*0.46)) continue;
+      buf32[(py*scale+sy)*gw*scale+(px*scale+sx)]=col;
+    }
+  }
+  ctx.putImageData(imgData,0,0);
+  // 画各队光标
+  for(var t=0;t<m.teams.length;t++){
+    var tm=m.teams[t];
+    ctx.strokeStyle=tm.color; ctx.lineWidth=2; ctx.globalAlpha=t===seat?1:0.7;
+    ctx.beginPath(); ctx.arc(tm.x*scale,tm.y*scale,t===seat?10:7,0,6.2832); ctx.stroke();
+    ctx.globalAlpha=1;
+  }
+  $('rm-tick').textContent=m.tick;
+  var html='';
+  for(var t2=0;t2<m.teams.length;t2++){
+    var tm2=m.teams[t2];
+    html+='<div class="kv"><span style="color:'+tm2.color+'">●</span> '+tm2.name+' <b>'+(m.counts[t2]||0)+'</b> 粒子</div>';
+  }
+  $('forces').innerHTML=html;
+  $('battle-status').textContent = m.result ? ('对局结束：队伍 '+m.result.winner+' 获胜') : ('服务端权威推进中 · 快照 '+m.tick+' tick · 60Hz 内核 / 10Hz 快照');
+}
+})();
+</script>
+</body>
+</html>
