@@ -1,0 +1,27 @@
+version: '3.8'
+# Liquid War 联机服务端 + Cloudflare 命名隧道
+# 部署前：把 CLOUDFLARE_TUNNEL_TOKEN 与隧道 UUID 填入 .env（见 部署说明）
+services:
+  lw-server:
+    build: .
+    container_name: lw-server
+    restart: unless-stopped
+    environment:
+      PORT: 8788
+      HEALTH_PORT: 8789
+    networks:
+      - lw-net
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: lw-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - lw-server
+    networks:
+      - lw-net
+
+networks:
+  lw-net:
+    driver: bridge
