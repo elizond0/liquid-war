@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>液态战争 · 联机入口</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0B0D11;color:#E6E3DB;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  .box{max-width:560px;padding:28px;border:1px solid #343A46;background:#12151B;line-height:1.8}
+  h1{margin:0 0 8px;font-size:24px}
+  p{margin:8px 0;color:#A8AEBB;font-size:14px}
+  a{color:#E8A33D}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;color:#E6E3DB}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>正在打开联机对战页…</h1>
+  <p id="msg">读取 NAS 当前隧道地址。</p>
+  <p>如果这个页面停住不动，可直接打开备用页并手动填写 wss 地址：<a href="online.html">联机备用页</a></p>
+</div>
+<script>
+(function(){
+  var msg=document.getElementById('msg');
+  var fallback='https://elizond0.github.io/album/base.json?t='+Date.now();
+  function fail(e){
+    msg.textContent='读取隧道地址失败：'+(e&&e.message?e.message:'网络不可达')+'。请稍后重试，或使用下方备用页。';
+  }
+  fetch(fallback,{cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }).then(function(j){
+    var base=String((j&&j.base)||'').replace(/\/+$/,'');
+    if(!/^https:\/\/[^\s/]+$/.test(base)) throw new Error('base.json 中没有有效地址');
+    msg.textContent='已找到隧道：'+base+'，正在跳转…';
+    location.replace(base+'/lw/');
+  }).catch(fail);
+})();
+</script>
+</body>
+</html>
