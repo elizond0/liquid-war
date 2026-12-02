@@ -70,8 +70,12 @@
 var L = globalThis.LW2;
 var $ = function(id){ return document.getElementById(id); };
 var ws=null, seat=-1, code='', seed=0, snapshot=null, rtt=0;
+// v9.2：渲染状态与快照解耦。快照只更新目标，rAF 负责平滑插值，避免 10Hz 全量刷新造成跳帧。
+var lastSnapAt=0, lastPaintAt=0, manualLeave=false, localCursorUntil=0;
+var targetPx=null, targetPy=null, dispPx=null, dispPy=null;
+var cursorTarget=[{x:0,y:0},{x:0,y:0}], cursorDisp=[{x:0,y:0},{x:0,y:0}];
 // 只读取的调试探针：便于真机自动化确认双方看到的服务端快照一致。
-window.LWOnline={ getSnapshot:function(){ return snapshot; }, getSeat:function(){ return seat; }, getRtt:function(){ return rtt; } };
+window.LWOnline={ getSnapshot:function(){ return snapshot; }, getSeat:function(){ return seat; }, getRtt:function(){ return rtt; }, getLastSnapAt:function(){ return lastSnapAt; } };
 var canvas=$('cv'), ctx=canvas.getContext('2d');
 var pal = L.beadPalette();
 var imgData=null, buf32=null, scale=4, pal32=null;
@@ -91,6 +95,18 @@ function normalizeWsUrl(u){
   if (/^http:\/\//i.test(s)) return 'ws://' + s.slice(7);
   return s;
 }
+function decodeU8(s){
+  var bin=atob(s), out=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i);
+  return out;
+}
+function decodeSnapshot(m){
+  if(m.enc!=='u8b64') return m;
+  m.pteam=decodeU8(m.pteam);
+  for(var i=0;i<m.pteam.length;i++) if(m.pteam[i]===255) m.pteam[i]=-1;
+  m.px=decodeU8(m.px); m.py=decodeU8(m.py); m.hpLv=decodeU8(m.hpLv);
+  return m;
+}
 function defaultServerUrl(){
   try {
     var q = new URLSearchParams(location.search).get('ws');
@@ -101,22 +117,38 @@ function defaultServerUrl(){
 }
 $('url').value = defaultServerUrl();
 
+function backToLobby(msg){
+  manualLeave=true;
+  if(ws){ try{ ws.close(); }catch(e){} ws=null; }
+  $('battle').classList.add('hidden'); $('lobby').classList.remove('hidden');
+  snapshot=null; seat=-1; targetPx=null; targetPy=null; dispPx=null; dispPy=null;
+  if(msg) $('lobby-status').textContent=msg;
+}
 function connect(url){
+  manualLeave=false;
   try { ws=new WebSocket(url); } catch(e){ $('lobby-status').textContent='地址无效：'+e.message; return; }
   $('conn').textContent='连接中…';
   ws.onopen=function(){ $('conn').textContent='已连接'; $('conn').className='badge on'; };
-  ws.onclose=function(){ $('conn').textContent='已断开'; $('conn').className='badge'; };
-  ws.onerror=function(){ $('lobby-status').textContent='连接失败，请检查地址与服务端是否运行。'; };
+  ws.onclose=function(){
+    $('conn').textContent='已断开'; $('conn').className='badge';
+    if(!manualLeave && seat>=0) backToLobby('连接已断开，请重新建房或加入房间。');
+  };
+  ws.onerror=function(){ if(!manualLeave) $('lobby-status').textContent='连接失败，请检查地址与服务端是否运行。'; };
   ws.onmessage=function(ev){
-    var m=JSON.parse(ev.data);
+    var m;
+    try { m=JSON.parse(ev.data); } catch(e){ return; }
     if(m.t==='joined'){
       seat=m.seat; code=m.code; seed=m.seed;
       $('lobby').classList.add('hidden'); $('battle').classList.remove('hidden');
       $('rm-code').textContent=code; $('rm-seat').textContent=seat===0?'P1（红）':'P2（蓝）';
       $('rm-seed').textContent=seed;
       $('rm-team').textContent = seat===0?'琥珀（先手）':'赤陶（后手）';
+      lastSnapAt=Date.now();
     } else if(m.t==='snap'){
-      snapshot=m; render(m);
+      decodeSnapshot(m);
+      snapshot=m;
+      lastSnapAt=Date.now();
+      applySnapshot(m);
     } else if(m.t==='err'){
       $('lobby-status').textContent='错误：'+m.m;
     } else if(m.t==='pong'){
@@ -128,7 +160,7 @@ function send(o){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); }
 
 $('btn-create').onclick=function(){
   var url=$('url').value.trim();
-  if(ws) ws.close();
+  manualLeave=true; if(ws) ws.close();
   // 需要等 OPEN 后再发 create
   connect(url);
   var iv=setInterval(function(){
@@ -139,7 +171,7 @@ $('btn-create').onclick=function(){
 $('btn-join').onclick=function(){
   var url=$('url').value.trim(), c=$('code').value.trim().toUpperCase();
   if(c.length!==6){ $('lobby-status').textContent='请输入6位房间码'; return; }
-  if(ws) ws.close();
+  manualLeave=true; if(ws) ws.close();
   connect(url);
   var iv=setInterval(function(){
     if(ws&&ws.readyState===1){ clearInterval(iv); send({t:'join',code:c}); }
@@ -147,40 +179,91 @@ $('btn-join').onclick=function(){
   },100);
 };
 $('btn-leave').onclick=function(){
-  send({t:'leave'}); if(ws) ws.close();
-  $('battle').classList.add('hidden'); $('lobby').classList.remove('hidden');
-  snapshot=null; seat=-1;
+  send({t:'leave'}); backToLobby('');
 };
 
 // 鼠标指向 = 光标目标点（服务端权威，本地只发输入）
+function predictCursor(x,y){
+  if(seat<0) return;
+  cursorTarget[seat]={x:x,y:y};
+  localCursorUntil=Date.now()+600;
+  send({t:'input',x:x,y:y});
+}
 canvas.addEventListener('mousemove',function(e){
   if(!snapshot||seat<0) return;
   var r=canvas.getBoundingClientRect();
-  var x=(e.clientX-r.left)/r.width*snapshot.gw;
-  var y=(e.clientY-r.top)/r.height*snapshot.gh;
-  send({t:'input',x:x,y:y});
+  predictCursor((e.clientX-r.left)/r.width*snapshot.gw,(e.clientY-r.top)/r.height*snapshot.gh);
 });
 canvas.addEventListener('touchmove',function(e){
   if(!snapshot||seat<0) return;
   var t=e.touches[0]; if(!t) return;
   var r=canvas.getBoundingClientRect();
-  send({t:'input',x:(t.clientX-r.left)/r.width*snapshot.gw,y:(t.clientY-r.top)/r.height*snapshot.gh});
+  predictCursor((t.clientX-r.left)/r.width*snapshot.gw,(t.clientY-r.top)/r.height*snapshot.gh);
   e.preventDefault();
 },{passive:false});
 
 // 只在已完成握手后 ping；否则服务端会回 "handshake required"，
 // 把错误文案误写进大厅状态栏。
 setInterval(function(){ if(ws&&ws.readyState===1&&seat>=0) send({t:'ping',c:Date.now()}); },1000);
+// v9.2：卡死自检。慢连接不再无限等待，明确提示并回大厅。
+setInterval(function(){
+  if(seat<0 || !lastSnapAt) return;
+  var age=Date.now()-lastSnapAt;
+  if(age>2000 && age<=6000) $('battle-status').textContent='快照延迟 '+Math.round(age)+' ms，连接质量较差…';
+  if(age>6000) backToLobby('超过 6 秒未收到快照，已自动断开；请检查网络后重连。');
+},500);
 
-function render(m){
-  var gw=m.gw, gh=m.gh, total=m.total;
-  if(!imgData || imgData.width!==gw*scale){ canvas.width=gw*scale; canvas.height=gh*scale; imgData=ctx.createImageData(gw*scale,gh*scale); buf32=new Uint32Array(imgData.data.buffer); }
+function applySnapshot(m){
+  var total=m.total, i;
+  if(!targetPx || targetPx.length!==total){
+    targetPx=new Uint8Array(total); targetPy=new Uint8Array(total);
+    dispPx=new Float32Array(total); dispPy=new Float32Array(total);
+    for(i=0;i<total;i++){
+      targetPx[i]=m.px[i]; targetPy[i]=m.py[i];
+      dispPx[i]=m.px[i]; dispPy[i]=m.py[i];
+    }
+  } else {
+    for(i=0;i<total;i++){ targetPx[i]=m.px[i]; targetPy[i]=m.py[i]; }
+  }
+  for(var t=0;t<m.teams.length;t++){
+    if(!cursorDisp[t]) cursorDisp[t]={x:m.teams[t].x,y:m.teams[t].y};
+    if(t===seat && Date.now()<localCursorUntil) continue;
+    cursorTarget[t]={x:m.teams[t].x,y:m.teams[t].y};
+  }
+  updateHud(m);
+}
+function updateHud(m){
+  $('rm-tick').textContent=m.tick;
+  var html='';
+  for(var t=0;t<m.teams.length;t++){
+    var tm=m.teams[t];
+    html+='<div class="kv"><span style="color:'+tm.color+'">●</span> '+tm.name+' <b>'+(m.counts[t]||0)+'</b> 粒子</div>';
+  }
+  $('forces').innerHTML=html;
+  $('battle-status').textContent = m.result
+    ? ('对局结束：队伍 '+m.result.winner+' 获胜')
+    : ('服务端权威推进中 · 快照 '+m.tick+' tick · 60Hz 内核 / 5Hz 快照 · 插值显示');
+}
+function renderLoop(){
+  requestAnimationFrame(renderLoop);
+  var now=performance.now();
+  if(now-lastPaintAt<33) return;
+  lastPaintAt=now;
+  if(!snapshot||!targetPx||!dispPx) return;
+  var m=snapshot, gw=m.gw, gh=m.gh, total=m.total;
+  if(!imgData || imgData.width!==gw*scale){
+    canvas.width=gw*scale; canvas.height=gh*scale;
+    imgData=ctx.createImageData(gw*scale,gh*scale); buf32=new Uint32Array(imgData.data.buffer);
+  }
   buf32.fill(0xff0b0d11);
   for(var i=0;i<total;i++){
     var team=m.pteam[i]; if(team<0) continue;
     var lv=m.hpLv[i]|0;
-    var col=pal32[team<0?pal32.length-1:team][lv]||pal32[0][0];
-    var px=m.px[i], py=m.py[i]; if(px<0||py<0||px>=gw||py>=gh) continue;
+    var col=(pal32[team]&&pal32[team][lv])||pal32[0][0];
+    dispPx[i]+=(targetPx[i]-dispPx[i])*0.45;
+    dispPy[i]+=(targetPy[i]-dispPy[i])*0.45;
+    var px=Math.round(dispPx[i]), py=Math.round(dispPy[i]);
+    if(px<0||py<0||px>=gw||py>=gh) continue;
     for(var sy=0;sy<scale;sy++) for(var sx=0;sx<scale;sx++){
       var dx=sx-(scale-1)/2, dy=sy-(scale-1)/2;
       if(dx*dx+dy*dy>(scale*0.46)*(scale*0.46)) continue;
@@ -188,22 +271,16 @@ function render(m){
     }
   }
   ctx.putImageData(imgData,0,0);
-  // 画各队光标
   for(var t=0;t<m.teams.length;t++){
-    var tm=m.teams[t];
-    ctx.strokeStyle=tm.color; ctx.lineWidth=2; ctx.globalAlpha=t===seat?1:0.7;
-    ctx.beginPath(); ctx.arc(tm.x*scale,tm.y*scale,t===seat?10:7,0,6.2832); ctx.stroke();
+    var cd=cursorDisp[t], ct=cursorTarget[t];
+    if(!cd||!ct) continue;
+    cd.x+=(ct.x-cd.x)*0.35; cd.y+=(ct.y-cd.y)*0.35;
+    ctx.strokeStyle=m.teams[t].color; ctx.lineWidth=2; ctx.globalAlpha=t===seat?1:0.7;
+    ctx.beginPath(); ctx.arc(cd.x*scale,cd.y*scale,t===seat?10:7,0,6.2832); ctx.stroke();
     ctx.globalAlpha=1;
   }
-  $('rm-tick').textContent=m.tick;
-  var html='';
-  for(var t2=0;t2<m.teams.length;t2++){
-    var tm2=m.teams[t2];
-    html+='<div class="kv"><span style="color:'+tm2.color+'">●</span> '+tm2.name+' <b>'+(m.counts[t2]||0)+'</b> 粒子</div>';
-  }
-  $('forces').innerHTML=html;
-  $('battle-status').textContent = m.result ? ('对局结束：队伍 '+m.result.winner+' 获胜') : ('服务端权威推进中 · 快照 '+m.tick+' tick · 60Hz 内核 / 10Hz 快照');
 }
+requestAnimationFrame(renderLoop);
 })();
 </script>
 </body>
