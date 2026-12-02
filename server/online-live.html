@@ -33,7 +33,7 @@
   }).then(function(j){
     var base=String((j&&j.base)||'').replace(/\/+$/,'');
     if(!/^https:\/\/[^\s/]+$/.test(base)) throw new Error('base.json 中没有有效地址');
-    var ws=base+'/lw/ws';
+    var ws=base.replace(/^https:/,'wss:').replace(/^http:/,'ws:')+'/lw/ws';
     msg.textContent='已找到服务端：'+ws+'，正在打开对战页…';
     // 页面本体留在 GitHub Pages，便于统一修复；只把 wss 地址动态传给页面。
     location.replace('online.html?ws='+encodeURIComponent(ws));
