@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>液态战争 · 联机对战（第一阶段）</title>
+<link rel="icon" href="data:,">
 <style>
   :root{--bg:#0B0D11;--panel:#12151B;--line:#343A46;--ink:#E6E3DB;--dim:#A8AEBB;--accent:#E8A33D}
   *{box-sizing:border-box}
@@ -69,6 +70,8 @@
 var L = globalThis.LW2;
 var $ = function(id){ return document.getElementById(id); };
 var ws=null, seat=-1, code='', seed=0, snapshot=null, rtt=0;
+// 只读取的调试探针：便于真机自动化确认双方看到的服务端快照一致。
+window.LWOnline={ getSnapshot:function(){ return snapshot; }, getSeat:function(){ return seat; }, getRtt:function(){ return rtt; } };
 var canvas=$('cv'), ctx=canvas.getContext('2d');
 var pal = L.beadPalette();
 var imgData=null, buf32=null, scale=4, pal32=null;
