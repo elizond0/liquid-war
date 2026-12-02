@@ -5,7 +5,9 @@ const WebSocket = require('ws');
 const assert = require('assert');
 
 const WS_URL = process.env.WS_URL || 'ws://127.0.0.1:8788/ws';
-const TIMEOUT = 6000;
+// 公网 Quick Tunnel 偶发秒级抖动（实测 RTT  spikes 可达 1.5s+），
+// 单条 ping/pong 给 20s 预算，避免把网络抖动误判成服务端故障。
+const TIMEOUT = 20000;
 
 let passed = 0, failed = 0;
 function ok(name, cond, detail) {
