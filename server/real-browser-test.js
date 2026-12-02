@@ -80,7 +80,9 @@ async function move(p, fx, fy) {
 
   const sa0 = await state(a.page), sb0 = await state(b.page);
   if (!STABLE.includes('127.0.0.1')) {
-    ok('稳定入口自动跳到当前隧道', a.page.url().includes('trycloudflare.com/lw/'), a.page.url());
+    const landed = new URL(a.page.url());
+    const passedWs = landed.searchParams.get('ws') || '';
+    ok('稳定入口把当前隧道wss传给对战页', landed.pathname.endsWith('/server/online.html') && /^wss:\/\/[^/]+\/lw\/ws$/.test(passedWs), a.page.url());
   } else {
     console.log('  · 本地页面直连公网服务端模式，跳过入口跳转断言');
   }
