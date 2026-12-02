@@ -7,7 +7,7 @@ const puppeteer = require('puppeteer-core');
 const fs = require('fs');
 const path = require('path');
 const URL = process.env.LW_URL || 'http://127.0.0.1:8123/index.html';
-const BUILD = 'v9.1.0 · 2026-12-02';
+const BUILD = 'v9.1.1 · 2026-12-02';
 
 (async () => {
   const browser = await puppeteer.launch({ executablePath:'/usr/bin/chromium', args:['--no-sandbox','--disable-dev-shm-usage'] });
@@ -101,7 +101,7 @@ const BUILD = 'v9.1.0 · 2026-12-02';
   };
   fs.writeFileSync(path.join(__dirname,'viewport-report-v2.json'), JSON.stringify(report,null,2));
 
-  console.log('\n== v9.1.0 三档视口量测 ==');
+  console.log('\n== v9.1.1 三档视口量测 ==');
   main.forEach(v => {
     const m = report.viewports[v.name];
     console.log(`  ${v.name} ${v.width}x${v.height}: 溢出=${!m.noOverflow} 版本戳=${m.footerOk} 按钮=${m.buttonsOk}`);
