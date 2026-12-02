@@ -108,15 +108,24 @@ function client() {
   const before = a.snap().teams[0].x;
   const gw = a.snap().gw;
   a.send({ t: 'input', x: gw - 5, y: 20 });
-  const sync = await waitFor(() => {
+  const moved = await waitFor(() => {
     const saNow = a.snap(), sbNow = b.snap();
     if (!saNow || !sbNow) return null;
     const xa = saNow.teams[0].x, xb = sbNow.teams[0].x;
     return (xa > before + 1 && xb > before + 1) ? { xa, xb } : null;
-  }, 8000);
-  ok('输入驱动服务端光标移动', !!sync && sync.xa > before + 1, before + ' -> ' + (sync ? sync.xa : 'timeout'));
-  ok('双方看到同一光标位置（公网延迟容差）', !!sync && Math.abs(sync.xa - sync.xb) < 2,
-    sync ? sync.xa + '/' + sync.xb : 'timeout');
+  }, 10000);
+  ok('输入驱动服务端光标移动', !!moved && moved.xa > before + 1,
+    before + ' -> ' + (moved ? moved.xa : 'timeout'));
+  // 两端各自收 10Hz 快照，公网 RTT 高时最新快照可能相差数 tick；
+  // 等待光标停稳后再比较，而不是拿第一次“都动了”的瞬时值比较。
+  const converged = await waitFor(() => {
+    const saNow = a.snap(), sbNow = b.snap();
+    if (!saNow || !sbNow) return null;
+    const xa = saNow.teams[0].x, xb = sbNow.teams[0].x;
+    return Math.abs(xa - xb) < 2 ? { xa, xb } : null;
+  }, 12000);
+  ok('双方看到同一光标位置（等待收敛）', !!converged,
+    converged ? converged.xa + '/' + converged.xb : 'timeout');
 
   // 反作弊：客户端伪造粒子血量与归属字段，不得影响服务端
   a.send({ t: 'input', x: 10, y: 10, pteam: new Array(100).fill(0), php: new Array(100).fill(99) });
