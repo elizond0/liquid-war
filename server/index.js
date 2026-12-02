@@ -6,9 +6,12 @@ const L = require('./lw-core.js');
 const WebSocket = require('ws');
 
 const STEP = 1 / 60;            // 固定步长 60Hz，与前端一致
-const SNAPSHOT_HZ = 10;         // 快照广播 10Hz
+const SNAPSHOT_HZ = 5;          // 快照广播 5Hz（配合客户端插值，降低 Quick Tunnel 队列压力）
 const ROOM_TTL = 30 * 60 * 1000; // 空房间 30 分钟后回收
 const MAX_ROOMS = 200;
+// 背压保护：慢连接不能无限排队，否则 ping/pong 和快照都会被排到几十秒后。
+const MAX_SEND_BUFFER = Number(process.env.MAX_SEND_BUFFER || 256 * 1024); // 单连接缓冲超过阈值时跳过快照
+const STALE_SNAPSHOT_MS = Number(process.env.STALE_SNAPSHOT_MS || 5000);    // 连续跳过超过阈值则断开，让客户端明确提示重连
 
 const rooms = new Map();          // code -> room
 let roomSeq = 0;
@@ -98,17 +101,28 @@ function snapshot(room) {
       color: tm.color, name: tm.name
     });
   }
+  // v9.2：粒子数组改为 Uint8 + base64。当前网格 200x125，坐标单字节可容纳。
+  // 相比 JSON 数组，单帧从约 56.6KiB 降到约 31KiB，显著降低慢连接排队概率。
+  const pteam = new Uint8Array(w.total);
+  const px = new Uint8Array(w.total);
+  const py = new Uint8Array(w.total);
+  const hpLv = new Uint8Array(w.total);
+  for (let i = 0; i < w.total; i++) {
+    pteam[i] = w.pteam[i] < 0 ? 255 : w.pteam[i];
+    px[i] = Math.max(0, Math.min(255, Math.floor(w.px[i])));
+    py[i] = Math.max(0, Math.min(255, Math.floor(w.py[i])));
+    hpLv[i] = w.php[i] < 0 ? 0 : Math.min(6, Math.floor(w.php[i] / (L.MAX_HP - 1) * 6));
+  }
   return {
     t: 'snap', tick: room.tick, clock: +w.clock.toFixed(1),
     gw: w.gw, gh: w.gh, teams,
     counts: Array.from(w.counts || []),
     total: w.total,
-    pteam: Array.from(w.pteam),
-    // 粒子坐标（量化到格的整数），客户端据此定位珠子；pteam 决定归属
-    px: Array.from(w.px, v => Math.floor(v)),
-    py: Array.from(w.py, v => Math.floor(v)),
-    // 血量等级 0-6，死亡(-1)记为 0；与 pteam 配对供客户端渲染珠子
-    hpLv: Array.from(w.pteam, (_, i) => w.php[i] < 0 ? 0 : Math.min(6, Math.floor(w.php[i] / (L.MAX_HP - 1) * 6))),
+    enc: 'u8b64',
+    pteam: Buffer.from(pteam).toString('base64'),
+    px: Buffer.from(px).toString('base64'),
+    py: Buffer.from(py).toString('base64'),
+    hpLv: Buffer.from(hpLv).toString('base64'),
     result: w.result && w.result.over ? w.result : null
   };
 }
@@ -119,7 +133,22 @@ function send(ws, obj) {
 
 function broadcast(room, obj) {
   const msg = JSON.stringify(obj);
-  for (const p of room.players) if (p.ws && p.ws.readyState === WebSocket.OPEN) p.ws.send(msg);
+  const now = Date.now();
+  for (const p of room.players) {
+    if (!p.ws || p.ws.readyState !== WebSocket.OPEN) continue;
+    // 慢连接保护：缓冲堆积时不再塞新快照，避免 ping/pong 被排到几十秒后。
+    // 客户端会在 2 秒无快照时提示卡顿，超过 6 秒自动回大厅。
+    if (p.ws.bufferedAmount > MAX_SEND_BUFFER) {
+      if (!p.stalledAt) p.stalledAt = now;
+      if (now - p.stalledAt > STALE_SNAPSHOT_MS) {
+        log('慢连接断开', room.code, 'seat=' + p.seat, 'buffered=' + p.ws.bufferedAmount);
+        try { p.ws.close(4008, 'SNAPSHOT_BACKPRESSURE'); } catch (e) {}
+      }
+      continue;
+    }
+    p.stalledAt = 0;
+    p.ws.send(msg);
+  }
 }
 
 function snapshotLoop() {
@@ -242,7 +271,14 @@ const http = require('http');
 const healthServer = http.createServer((req, res) => {
   if (req.url && req.url.startsWith('/health')) {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.size, uptime: +process.uptime().toFixed(1), tickEngine: '60Hz' }));
+    let slow = 0, players = 0, maxBuffered = 0;
+    for (const room of rooms.values()) for (const p of room.players) {
+      players++;
+      const b = p.ws ? p.ws.bufferedAmount : 0;
+      if (b > maxBuffered) maxBuffered = b;
+      if (b > MAX_SEND_BUFFER) slow++;
+    }
+    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players, slow, maxBuffered, limit: MAX_SEND_BUFFER, uptime: +process.uptime().toFixed(1), tickEngine: '60Hz' }));
   } else {
     res.writeHead(404); res.end('not found');
   }
