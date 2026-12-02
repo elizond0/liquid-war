@@ -37,7 +37,7 @@ async function openPlayer(label) {
   page.on('response', r => { if (r.status() >= 400) errors.push(label + ':http' + r.status() + ':' + r.url().slice(0, 140)); });
   const sep = STABLE.includes('?') ? '&' : '?';
   await page.goto(STABLE + sep + 't=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 90000 });
-  await page.waitForFunction(() => !!document.getElementById('url') && !!document.getElementById('btn-create'), { timeout: 90000 });
+  await page.waitForFunction(() => !!window.LWOnline && !!document.getElementById('url') && !!document.getElementById('btn-create'), { timeout: 90000 });
   return { browser, page, errors, label };
 }
 
@@ -158,4 +158,4 @@ async function move(p, fx, fy) {
   console.log('\n小计 ' + (results.length - failed) + '/' + results.length + ' 通过');
   console.log('结果：' + (failed ? '发现 bug' : '未发现联机 bug'));
   process.exit(failed ? 1 : 0);
-})().catch(e => { console.error('测试异常:', e.message); process.exit(2); });
+})().catch(e => { console.error('测试异常:', e.message); if (e.stack) console.error(e.stack); process.exit(2); });
