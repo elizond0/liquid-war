@@ -3,8 +3,8 @@
 const puppeteer = require('puppeteer-core') ;
 const http = require('http');
 
-const HTTP = 'http://127.0.0.1:8788';
-const PAGE = 'http://127.0.0.1:8790/online.html'; // 稍后用静态服务器替代
+const HTTP = process.env.HTTP || 'http://127.0.0.1:8788';
+const PAGE = process.env.PAGE || 'http://127.0.0.1:8790/online.html';
 
 function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
 
@@ -18,7 +18,7 @@ function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
 
   // A 创建房间
   await a.click('#btn-create');
-  await sleep(1500);
+  await sleep(Number(process.env.WAIT_CREATE || 5000));
   const code = await a.$eval('#rm-code', el => el.textContent);
   console.log('A 房间码:', code);
 
@@ -30,7 +30,7 @@ function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
   await b.click('#code');
   await b.keyboard.type(code);
   await b.click('#btn-join');
-  await sleep(2500);
+  await sleep(Number(process.env.WAIT_JOIN || 6000));
   const bstate = await b.evaluate(() => ({conn:document.getElementById('conn').textContent, seat:document.getElementById('rm-seat').textContent, code:document.getElementById('rm-code').textContent, status:document.getElementById('battle-status').textContent, lobby:document.getElementById('lobby-status').textContent}));
   console.log('B状态:', JSON.stringify(bstate));
   // 确认房间是否已推进（两端都在线）
@@ -40,7 +40,7 @@ function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
   // A 移动鼠标驱动光标
   await a.mouse.move(600, 300);
   await b.mouse.move(300, 300);
-  await sleep(2000);
+  await sleep(Number(process.env.WAIT_MOVE || 4000));
 
   const state = await a.evaluate(() => ({
     seat: document.getElementById('rm-seat').textContent,
