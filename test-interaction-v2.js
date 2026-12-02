@@ -450,18 +450,17 @@ const URL = process.env.LW_URL || 'http://127.0.0.1:8123/index.html';
   await p.setViewport({width:1100,height:760});
   ok('v9.0.2 里程碑分行且不溢出', v902_stat.list===1 && v902_stat.chips>0 && !v902_stat.overflow, JSON.stringify(v902_stat));
 
-  // ===== v9.1 联机入口 =====
+  // ===== v9.1.2 联机入口：固定入口页，动态 wss =====
   const v910_online = await p.evaluate(async () => {
     document.getElementById('btn-result-menu').click();
     const btn = document.getElementById('btn-online');
     const note = document.getElementById('menu-note');
     let opened = '';
-    const oldOpen = window.open, oldFetch = window.fetch;
+    const oldOpen = window.open;
     window.open = function(u){ opened = u; return null; };
-    window.fetch = async function(){ return { ok:true, status:200, json:async()=>({ base:'https://demo-try.trycloudflare.com' }) }; };
     btn.click();
-    await new Promise(r => setTimeout(r, 80));
-    window.open = oldOpen; window.fetch = oldFetch;
+    await new Promise(r => setTimeout(r, 50));
+    window.open = oldOpen;
     return {
       exists: !!btn,
       icon: !!btn.querySelector('.ico-net'),
@@ -471,7 +470,7 @@ const URL = process.env.LW_URL || 'http://127.0.0.1:8123/index.html';
     };
   });
   ok('v9.1 主菜单有联机入口且为CSS矢量图标', v910_online.exists && v910_online.icon && v910_online.noEmoji, JSON.stringify(v910_online));
-  ok('v9.1 联机入口读取当前隧道并打开/lw/', v910_online.opened==='https://demo-try.trycloudflare.com/lw/', v910_online.opened);
+  ok('v9.1.2 联机入口打开固定稳定页', v910_online.opened==='https://elizond0.github.io/liquid-war/server/online-live.html', v910_online.opened);
 
   ok('页面错误为0', errs===0, 'pageerror='+errs);
 
