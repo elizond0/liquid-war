@@ -450,27 +450,19 @@ const URL = process.env.LW_URL || 'http://127.0.0.1:8123/index.html';
   await p.setViewport({width:1100,height:760});
   ok('v9.0.2 里程碑分行且不溢出', v902_stat.list===1 && v902_stat.chips>0 && !v902_stat.overflow, JSON.stringify(v902_stat));
 
-  // ===== v9.1.2 联机入口：固定入口页，动态 wss =====
-  const v910_online = await p.evaluate(async () => {
+  // ===== v9.3 联机入口下线，专注单人体验 =====
+  const v930_offline = await p.evaluate(() => {
     document.getElementById('btn-result-menu').click();
-    const btn = document.getElementById('btn-online');
     const note = document.getElementById('menu-note');
-    let opened = '';
-    const oldOpen = window.open;
-    window.open = function(u){ opened = u; return null; };
-    btn.click();
-    await new Promise(r => setTimeout(r, 50));
-    window.open = oldOpen;
     return {
-      exists: !!btn,
-      icon: !!btn.querySelector('.ico-net'),
-      opened,
-      note: note.textContent,
-      noEmoji: !/[\u2600-\u27BF\u{1F300}-\u{1FAFF}]/u.test(btn.textContent)
+      hasOnlineBtn: !!document.getElementById('btn-online'),
+      hasNetIcon: !!document.querySelector('.ico-net'),
+      note: note ? note.textContent : '',
+      btnCount: document.querySelectorAll('#view-menu .menu .btn').length
     };
   });
-  ok('v9.1 主菜单有联机入口且为CSS矢量图标', v910_online.exists && v910_online.icon && v910_online.noEmoji, JSON.stringify(v910_online));
-  ok('v9.1.2 联机入口打开固定稳定页', v910_online.opened==='https://elizond0.github.io/liquid-war/server/online-live.html', v910_online.opened);
+  ok('v9.3 主菜单已下线联机入口', !v930_offline.hasOnlineBtn && !v930_offline.hasNetIcon && !/联机/.test(v930_offline.note), JSON.stringify(v930_offline));
+  ok('v9.3 主菜单保留核心按钮', v930_offline.btnCount===6, v930_offline.btnCount);
 
   ok('页面错误为0', errs===0, 'pageerror='+errs);
 
