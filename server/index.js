@@ -233,7 +233,9 @@ function onConnection(ws) {
 }
 
 const PORT = Number(process.env.PORT || 8788);
-const server = new WebSocket.Server({ port: PORT, path: '/ws' });
+// v9.1：默认只听本机回环。公网经 Caddy 的 /lw/ws 路径进入，不把服务裸奔到宿主网络。
+const HOST = process.env.HOST || '127.0.0.1';
+const server = new WebSocket.Server({ host: HOST, port: PORT, path: '/ws' });
 
 // 健康检查 HTTP（便于隧道探活）
 const http = require('http');
@@ -246,10 +248,10 @@ const healthServer = http.createServer((req, res) => {
   }
 });
 const HEALTH_PORT = Number(process.env.HEALTH_PORT || 8789);
-healthServer.listen(HEALTH_PORT, () => log('健康检查 HTTP 监听', HEALTH_PORT));
+healthServer.listen(HEALTH_PORT, HOST, () => log('健康检查 HTTP 监听', HOST + ':' + HEALTH_PORT));
 
 server.on('connection', onConnection);
 snapshotLoop();
-log('WebSocket 服务启动 ws://0.0.0.0:' + PORT + '/ws');
+log('WebSocket 服务启动 ws://' + HOST + ':' + PORT + '/ws');
 
 module.exports = { rooms, newRoom, cleanupRoom };
