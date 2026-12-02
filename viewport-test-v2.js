@@ -7,7 +7,7 @@ const puppeteer = require('puppeteer-core');
 const fs = require('fs');
 const path = require('path');
 const URL = process.env.LW_URL || 'http://127.0.0.1:8123/index.html';
-const BUILD = 'v9.1.2 · 2026-12-02';
+const BUILD = 'v9.2.0 · 2026-12-02';
 
 (async () => {
   const browser = await puppeteer.launch({ executablePath:'/usr/bin/chromium', args:['--no-sandbox','--disable-dev-shm-usage'] });
