@@ -86,7 +86,10 @@ async function move(p, fx, fy) {
   } else {
     console.log('  · 本地页面直连公网服务端模式，跳过入口跳转断言');
   }
-  ok('A/B 默认 wss 地址正确', /^wss:\/\/[^/]+\/lw\/ws$/.test(sa0.url) && sa0.url === sb0.url, sa0.url);
+  const urlOk = STABLE.includes('127.0.0.1')
+    ? /^ws:\/\/[^/]+:\d+\/ws$/.test(sa0.url)
+    : /^wss:\/\/[^/]+\/lw\/ws$/.test(sa0.url);
+  ok('A/B 默认服务端地址正确', urlOk && sa0.url === sb0.url, sa0.url + ' / ' + sb0.url);
 
   await a.page.click('#btn-create');
   await a.page.waitForFunction(() => !document.getElementById('battle').classList.contains('hidden'), { timeout: 30000 });
@@ -135,9 +138,14 @@ async function move(p, fx, fy) {
       '，P2 ' + conv.x.snap.teams[1].x.toFixed(1) + '/' + conv.y.snap.teams[1].x.toFixed(1) : 'timeout');
 
   const finalA = await state(a.page), finalB = await state(b.page);
-  ok('快照持续推进', finalA.snap.tick > ready.x.snap.tick + 50 && finalB.snap.tick > ready.y.snap.tick + 50,
+  // 本地 RTT 接近 0 时，光标很快收敛，等待窗口可能只有十几个 tick；公网会明显更多。
+  ok('快照持续推进', finalA.snap.tick > ready.x.snap.tick + 10 && finalB.snap.tick > ready.y.snap.tick + 10,
     finalA.snap.tick + '/' + finalB.snap.tick);
-  ok('RTT 面板已更新', /ms/.test(finalA.rtt) && /ms/.test(finalB.rtt), finalA.rtt + ' / ' + finalB.rtt);
+  const rttReady = await waitFor(async () => {
+    const x = await state(a.page), y = await state(b.page);
+    return (/ms/.test(x.rtt) && /ms/.test(y.rtt)) ? { x, y } : null;
+  }, 5000);
+  ok('RTT 面板已更新', !!rttReady, rttReady ? rttReady.x.rtt + ' / ' + rttReady.y.rtt : 'timeout');
 
   await a.page.screenshot({ path: SHOT_A });
   await b.page.screenshot({ path: SHOT_B });
