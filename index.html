@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="build" content="v9.1.1 · 2026-12-02">
+<meta name="build" content="v9.1.2 · 2026-12-02">
 <link rel="icon" href="data:,">
 <title>液态战争 · LIQUID WAR.IO</title>
 <style>
@@ -344,7 +344,7 @@
   </main>
 
   <footer>
-    <span data-build>v9.1.1 · 2026-12-02</span>
+    <span data-build>v9.1.2 · 2026-12-02</span>
     <span>LW5 战斗模型 · 12 方向梯度 · 确定性单测</span>
   </footer>
 </div>
@@ -1918,27 +1918,13 @@
     var cd=$('countdown'); cd.classList.add('hidden');
     startGame();
   }
-  // v9.1：联机入口从相册站已同步的 base.json 读取当前 NAS 隧道地址，
-  // 避免 quick tunnel 换域名后主游戏里的链接失效。
+  // v9.1.2：主菜单只打开固定的 GitHub Pages 入口；
+  // 对战页自己读取 base.json 拿当前隧道 wss，避免页面代码与隧道域名耦合。
   function openOnline(){
+    var url='https://elizond0.github.io/liquid-war/server/online-live.html';
+    try { window.open(url,'_blank','noopener'); } catch(e) { location.href=url; }
     var note=$('menu-note');
-    var fallback='https://elizond0.github.io/liquid-war/server/online-live.html';
-    var done=false;
-    function go(u,tip){
-      if(done) return; done=true;
-      try { window.open(u,'_blank','noopener'); } catch(e) { location.href=u; }
-      if(note) note.textContent=tip;
-    }
-    if(note) note.textContent='联机入口读取中…';
-    if(!window.fetch){ go(fallback,'联机备用页已打开；请在页面内手动填写 wss 地址。'); return; }
-    fetch('https://elizond0.github.io/album/base.json?t='+Date.now(),{cache:'no-store'})
-      .then(function(r){ if(!r.ok) throw new Error('base.json HTTP '+r.status); return r.json(); })
-      .then(function(j){
-        var b=String((j&&j.base)||'').replace(/\/+$/,'');
-        if(!/^https:\/\/[^\s/]+$/.test(b)) throw new Error('base.json 无有效 base');
-        go(b+'/lw/','联机对战页已打开；两端在同一房间码即可对战。');
-      })
-      .catch(function(){ go(fallback,'联机备用页已打开；请在页面内手动填写 wss 地址。'); });
+    if(note) note.textContent='联机对战页已打开；两端在同一房间码即可对战。';
   }
   // ===== 按钮绑定 =====
   $('btn-quick').onclick=function(){ quickStart(false); };
