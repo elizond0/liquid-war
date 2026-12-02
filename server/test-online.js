@@ -25,6 +25,22 @@ async function waitFor(fn, ms) {
   return null;
 }
 
+function decodeU8(s) {
+  const buf = Buffer.from(s, 'base64');
+  const out = new Uint8Array(buf.length);
+  for (let i = 0; i < buf.length; i++) out[i] = buf[i];
+  return out;
+}
+function decoded(snap) {
+  if (!snap) return null;
+  if (snap.enc !== 'u8b64') return snap;
+  return {
+    ...snap,
+    pteam: Array.from(decodeU8(snap.pteam), v => v === 255 ? -1 : v),
+    px: decodeU8(snap.px), py: decodeU8(snap.py), hpLv: decodeU8(snap.hpLv)
+  };
+}
+
 function client() {
   const ws = new WebSocket(WS_URL);
   const queue = [];
@@ -55,7 +71,7 @@ function client() {
       };
       ws.on('message', onMsg);
     }),
-    snap: () => lastSnap.get(ws),
+    snap: () => decoded(lastSnap.get(ws)),
     close: () => ws.close()
   };
 }
