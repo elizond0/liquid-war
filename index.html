@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="build" content="v9.2.0 · 2026-12-02">
+<meta name="build" content="v9.3.0 · 2026-12-02">
 <link rel="icon" href="data:,">
 <title>液态战争 · LIQUID WAR.IO</title>
 <style>
@@ -24,7 +24,6 @@
   .ico-flag::after{content:'';position:absolute;left:2px;top:0;width:10px;height:9px;background:currentColor;clip-path:polygon(0 0,100% 0,78% 50%,100% 100%,0 100%)}
   .ico-dice{border:2px solid currentColor;border-radius:3px;position:relative;width:12px;height:12px}
   .ico-dice::after{content:'';position:absolute;inset:2px;background:currentColor;clip-path:polygon(0 0,25% 0,25% 25%,0 25%,0 0,75% 0,100% 0,100% 25%,75% 25%,75% 0,0 75%,25% 75%,25% 100%,0 100%,0 75%,75% 75%,100% 75%,100% 100%,75% 100%,75% 75%)}
-  .ico-net{background:currentColor;clip-path:polygon(0 72%,22% 72%,22% 48%,44% 48%,44% 24%,66% 24%,66% 0,100% 0,100% 100%,0 100%)}
   .hidden{display:none !important}
   .shell{max-width:1600px;margin:0 auto;padding:22px 20px 16px;min-height:100vh;display:flex;flex-direction:column}
   header{border-bottom:1px solid var(--line);padding-bottom:12px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
@@ -195,11 +194,10 @@
           <button class="btn" id="btn-single">Single Player <span class="arrow">→</span></button>
           <button class="btn" id="btn-campaign"><span class="ico ico-flag"></span>关卡闯关 <span class="arrow">→</span></button>
           <button class="btn" id="btn-random"><span class="ico ico-dice"></span>随机对局 <span class="arrow">→</span></button>
-          <button class="btn" id="btn-online"><span class="ico ico-net"></span>联机对战 <span class="arrow">→</span></button>
           <button class="btn" id="btn-options">Options <span class="arrow">→</span></button>
           <button class="btn" id="btn-about">About <span class="arrow">→</span></button>
         </div>
-        <p class="note" id="menu-note">快速开始沿用上次设置直接开局；随机对局随机地图与队伍。联机对战读取 NAS 当前隧道地址后打开独立对战页。</p>
+        <p class="note" id="menu-note">快速开始沿用上次设置直接开局；随机对局随机地图与队伍；关卡闯关逐步解锁。</p>
       </div>
     </section>
 
@@ -344,7 +342,7 @@
   </main>
 
   <footer>
-    <span data-build>v9.2.0 · 2026-12-02</span>
+    <span data-build>v9.3.0 · 2026-12-02</span>
     <span>LW5 战斗模型 · 12 方向梯度 · 确定性单测</span>
   </footer>
 </div>
@@ -1211,19 +1209,17 @@
     }
     return pal;
   }
-  // 纯函数：超采样渲染 —— 每个粒子画成带高光/暗边的圆润珠子
-  // buf32 长度必须 = gw*gh*scale*scale（小端 ABGR）
-  function renderBeads(w, buf32, scale, pal) {
+  // 纯函数：背景 + 地形 + 障碍静态层，一局内只构建一次。
+  // 返回小端 ABGR 的 Uint32Array，长度 = gw*gh*scale*scale。
+  function buildStaticBeads(w, scale) {
     scale = scale || RENDER_SCALE;
-    var RW = w.gw * scale, RH = w.gh * scale, s2 = scale * scale;
-    if (buf32.length < RW * RH) return;
+    var RW = w.gw * scale, RH = w.gh * scale;
+    var out = new Uint32Array(RW * RH);
     var bg = abgr(23, 18, 16), bgAlt = abgr(27, 21, 18);
     var rock = abgr(58, 52, 46), rockTop = abgr(86, 78, 68), rockLo = abgr(40, 35, 30);
     // v4 地形底色（半透明层次用实色叠加，避开每像素 alpha 混合以保性能）
     var tBoost = abgr(46, 40, 22), tDanger = abgr(52, 26, 24), tGlue = abgr(26, 38, 40), tMed = abgr(26, 44, 30);
     var tBoost2 = abgr(52, 45, 25), tDanger2 = abgr(58, 29, 27), tGlue2 = abgr(29, 43, 45), tMed2 = abgr(29, 49, 34);
-    if (!pal) pal = beadPalette();
-    // 背景 + 地形 + 障碍（每个逻辑格 -> scale×scale 区块）
     for (var gy = 0; gy < w.gh; gy++) for (var gx = 0; gx < w.gw; gx++) {
       var gidx = idx(w.gw, gx, gy);
       var col = ((gx + gy) & 1) ? bg : bgAlt;
@@ -1238,13 +1234,25 @@
       if (w.blocked[gidx]) {
         for (var by = 0; by < scale; by++) for (var bx = 0; bx < scale; bx++) {
           var cc = by === 0 ? rockTop : (by === scale - 1 ? rockLo : rock);
-          buf32[(gy * scale + by) * RW + (gx * scale + bx)] = cc;
+          out[(gy * scale + by) * RW + (gx * scale + bx)] = cc;
         }
       } else {
         for (var oy = 0; oy < scale; oy++) for (var ox = 0; ox < scale; ox++)
-          buf32[(gy * scale + oy) * RW + (gx * scale + ox)] = col;
+          out[(gy * scale + oy) * RW + (gx * scale + ox)] = col;
       }
     }
+    return out;
+  }
+  // 纯函数：超采样渲染 —— 每个粒子画成带高光/暗边的圆润珠子
+  // buf32 长度必须 = gw*gh*scale*scale（小端 ABGR）
+  // staticBuf 可选：传入 buildStaticBeads 的结果，跳过每帧重画静态背景。
+  function renderBeads(w, buf32, scale, pal, staticBuf) {
+    scale = scale || RENDER_SCALE;
+    var RW = w.gw * scale, RH = w.gh * scale, s2 = scale * scale;
+    if (buf32.length < RW * RH) return;
+    if (!pal) pal = beadPalette();
+    if (staticBuf && staticBuf.length >= RW * RH) buf32.set(staticBuf.subarray(0, RW * RH));
+    else buf32.set(buildStaticBeads(w, scale));
     // 珠子：圆内着色，左上高光、右下暗边，圆外留暗缝形成颗粒感
     var r = scale * 0.46, r2 = r * r;
     var c = (scale - 1) / 2;
@@ -1273,7 +1281,7 @@
     judgeWinner:judgeWinner, strongholdOutcome:strongholdOutcome, createWorld:createWorld, step:step, renderField:renderField,
     teleport:teleport, checkMilestones:checkMilestones,
     NEUTRAL_TEAM:NEUTRAL_TEAM, AI_LEVELS:AI_LEVELS, AI_PERSONAS:AI_PERSONAS, PORTAL_DEFS:PORTAL_DEFS,
-    RENDER_SCALE:RENDER_SCALE, beadPalette:beadPalette, renderBeads:renderBeads, ring:ring, line:line
+    RENDER_SCALE:RENDER_SCALE, beadPalette:beadPalette, buildStaticBeads:buildStaticBeads, renderBeads:renderBeads, ring:ring, line:line
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 /*LOGIC-END*/
@@ -1288,6 +1296,7 @@
   var RW = 200 * SCALE, RH = 125 * SCALE;
   var img = ctx.createImageData(RW, RH);
   var buf32 = new Uint32Array(img.data.buffer);
+  var staticBuf = null; // v9.3：静态背景缓存，开局构建一次
   var beadPal = L.beadPalette();
   var STEP = 1/60;
   var world = null, paused = false, finished = false, acc = 0, last = 0, hudTick = 0;
@@ -1588,7 +1597,7 @@
   // ===== 渲染 =====
   function drawArena() {
     if (!world) return;
-    L.renderBeads(world, buf32, SCALE, beadPal);
+    L.renderBeads(world, buf32, SCALE, beadPal, staticBuf);
     ctx.putImageData(img,0,0);
     // v4 据点圈：虚线环 + 控制者着色
     if (world.mode==='stronghold' && world.stronghold) {
@@ -1752,6 +1761,7 @@
       cursorSpeed:opts.cursor, seed:seed, time:(customTime||180),
       aiLevel:setup.aiLevel, aiPersona:setup.aiPersona,
       neutral:setup.neutral, portals:setup.portals, shuffleTerrain:setup.shuffleTerrain });
+    staticBuf = L.buildStaticBeads(world, SCALE);
     // 按 setup 的颜色模式重映射队伍颜色标签（human 优先第 0 队）
     world.teams.forEach(function(tm,i){
       var src=order[i];
@@ -1918,18 +1928,9 @@
     var cd=$('countdown'); cd.classList.add('hidden');
     startGame();
   }
-  // v9.1.2：主菜单只打开固定的 GitHub Pages 入口；
-  // 对战页自己读取 base.json 拿当前隧道 wss，避免页面代码与隧道域名耦合。
-  function openOnline(){
-    var url='https://elizond0.github.io/liquid-war/server/online-live.html';
-    try { window.open(url,'_blank','noopener'); } catch(e) { location.href=url; }
-    var note=$('menu-note');
-    if(note) note.textContent='联机对战页已打开；两端在同一房间码即可对战。';
-  }
   // ===== 按钮绑定 =====
   $('btn-quick').onclick=function(){ quickStart(false); };
   $('btn-random').onclick=function(){ quickStart(true); };
-  $('btn-online').onclick=openOnline;
   $('btn-single').onclick=function(){ currentLevel=null; buildModesel(); buildSlots(); buildTactics(); buildRules(); buildMaps(); buildAIPick(); buildToggles(); show('view-setup'); };
   $('btn-campaign').onclick=function(){ buildLevels(); show('view-levels'); };
   $('btn-levels-back').onclick=function(){ show('view-menu'); };
@@ -1940,9 +1941,9 @@
   $('btn-about-back').onclick=function(){ show('view-menu'); };
   $('btn-start').onclick=function(){ lastWasRandom=false; startGame(); };
   $('btn-resume').onclick=function(){ togglePause(false); };
-  $('btn-leave').onclick=function(){ togglePause(false); show('view-menu'); world=null; };
+  $('btn-leave').onclick=function(){ togglePause(false); show('view-menu'); world=null; staticBuf=null; };
   $('btn-again').onclick=restart;
-  $('btn-result-menu').onclick=function(){ show('view-menu'); world=null; };
+  $('btn-result-menu').onclick=function(){ show('view-menu'); world=null; staticBuf=null; };
   [['opt-cursor','cursor'],['opt-music','music'],['opt-sfx','sfx'],['opt-water','water']].forEach(function(p){
     var el=$(p[0]), out=$(p[0]+'-v');
     el.value=opts[p[1]]; out.textContent=opts[p[1]];
