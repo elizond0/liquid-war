@@ -158,7 +158,9 @@ canvas.addEventListener('touchmove',function(e){
   e.preventDefault();
 },{passive:false});
 
-setInterval(function(){ send({t:'ping',c:Date.now()}); },1000);
+// 只在已完成握手后 ping；否则服务端会回 "handshake required"，
+// 把错误文案误写进大厅状态栏。
+setInterval(function(){ if(ws&&ws.readyState===1&&seat>=0) send({t:'ping',c:Date.now()}); },1000);
 
 function render(m){
   var gw=m.gw, gh=m.gh, total=m.total;
