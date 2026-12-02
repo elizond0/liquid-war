@@ -84,10 +84,17 @@ buildPalette();
 
 // v9.1：部署在 NAS 隧道 /lw/ 下时自动连接同源 /lw/ws；
 // 也可在 URL 上显式写 ?ws=wss://host/path 覆盖，便于备用页或调试。
+function normalizeWsUrl(u){
+  var s = String(u || '');
+  // base.json 保存的是 https 地址；WebSocket 需要显式 wss，避免输入框显示 http(s)。
+  if (/^https:\/\//i.test(s)) return 'wss://' + s.slice(8);
+  if (/^http:\/\//i.test(s)) return 'ws://' + s.slice(7);
+  return s;
+}
 function defaultServerUrl(){
   try {
     var q = new URLSearchParams(location.search).get('ws');
-    if (q) return q;
+    if (q) return normalizeWsUrl(q);
   } catch (e) {}
   var scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
   return scheme + '//' + location.host + '/lw/ws';
