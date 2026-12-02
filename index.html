@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="build" content="v9.0.2 · 2026-12-01 16:35">
+<meta name="build" content="v9.1.0 · 2026-12-02">
 <link rel="icon" href="data:,">
 <title>液态战争 · LIQUID WAR.IO</title>
 <style>
@@ -24,6 +24,7 @@
   .ico-flag::after{content:'';position:absolute;left:2px;top:0;width:10px;height:9px;background:currentColor;clip-path:polygon(0 0,100% 0,78% 50%,100% 100%,0 100%)}
   .ico-dice{border:2px solid currentColor;border-radius:3px;position:relative;width:12px;height:12px}
   .ico-dice::after{content:'';position:absolute;inset:2px;background:currentColor;clip-path:polygon(0 0,25% 0,25% 25%,0 25%,0 0,75% 0,100% 0,100% 25%,75% 25%,75% 0,0 75%,25% 75%,25% 100%,0 100%,0 75%,75% 75%,100% 75%,100% 100%,75% 100%,75% 75%)}
+  .ico-net{background:currentColor;clip-path:polygon(0 72%,22% 72%,22% 48%,44% 48%,44% 24%,66% 24%,66% 0,100% 0,100% 100%,0 100%)}
   .hidden{display:none !important}
   .shell{max-width:1600px;margin:0 auto;padding:22px 20px 16px;min-height:100vh;display:flex;flex-direction:column}
   header{border-bottom:1px solid var(--line);padding-bottom:12px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
@@ -194,10 +195,11 @@
           <button class="btn" id="btn-single">Single Player <span class="arrow">→</span></button>
           <button class="btn" id="btn-campaign"><span class="ico ico-flag"></span>关卡闯关 <span class="arrow">→</span></button>
           <button class="btn" id="btn-random"><span class="ico ico-dice"></span>随机对局 <span class="arrow">→</span></button>
+          <button class="btn" id="btn-online"><span class="ico ico-net"></span>联机对战 <span class="arrow">→</span></button>
           <button class="btn" id="btn-options">Options <span class="arrow">→</span></button>
           <button class="btn" id="btn-about">About <span class="arrow">→</span></button>
         </div>
-        <p class="note">快速开始沿用上次设置直接开局；随机对局随机地图与队伍。</p>
+        <p class="note" id="menu-note">快速开始沿用上次设置直接开局；随机对局随机地图与队伍。联机对战读取 NAS 当前隧道地址后打开独立对战页。</p>
       </div>
     </section>
 
@@ -342,7 +344,7 @@
   </main>
 
   <footer>
-    <span data-build>v9.0.2 · 2026-12-01 16:35</span>
+    <span data-build>v9.1.0 · 2026-12-02</span>
     <span>LW5 战斗模型 · 12 方向梯度 · 确定性单测</span>
   </footer>
 </div>
@@ -1916,9 +1918,32 @@
     var cd=$('countdown'); cd.classList.add('hidden');
     startGame();
   }
+  // v9.1：联机入口从相册站已同步的 base.json 读取当前 NAS 隧道地址，
+  // 避免 quick tunnel 换域名后主游戏里的链接失效。
+  function openOnline(){
+    var note=$('menu-note');
+    var fallback='https://elizond0.github.io/liquid-war/server/online.html';
+    var done=false;
+    function go(u,tip){
+      if(done) return; done=true;
+      try { window.open(u,'_blank','noopener'); } catch(e) { location.href=u; }
+      if(note) note.textContent=tip;
+    }
+    if(note) note.textContent='联机入口读取中…';
+    if(!window.fetch){ go(fallback,'联机备用页已打开；请在页面内手动填写 wss 地址。'); return; }
+    fetch('https://elizond0.github.io/album/base.json?t='+Date.now(),{cache:'no-store'})
+      .then(function(r){ if(!r.ok) throw new Error('base.json HTTP '+r.status); return r.json(); })
+      .then(function(j){
+        var b=String((j&&j.base)||'').replace(/\/+$/,'');
+        if(!/^https:\/\/[^\s/]+$/.test(b)) throw new Error('base.json 无有效 base');
+        go(b+'/lw/','联机对战页已打开；两端在同一房间码即可对战。');
+      })
+      .catch(function(){ go(fallback,'联机备用页已打开；请在页面内手动填写 wss 地址。'); });
+  }
   // ===== 按钮绑定 =====
   $('btn-quick').onclick=function(){ quickStart(false); };
   $('btn-random').onclick=function(){ quickStart(true); };
+  $('btn-online').onclick=openOnline;
   $('btn-single').onclick=function(){ currentLevel=null; buildModesel(); buildSlots(); buildTactics(); buildRules(); buildMaps(); buildAIPick(); buildToggles(); show('view-setup'); };
   $('btn-campaign').onclick=function(){ buildLevels(); show('view-levels'); };
   $('btn-levels-back').onclick=function(){ show('view-menu'); };
