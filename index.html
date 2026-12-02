@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="build" content="v9.3.0 · 2026-12-02">
+<meta name="build" content="v9.4.0 · 2026-12-03">
 <link rel="icon" href="data:,">
 <title>液态战争 · LIQUID WAR.IO</title>
 <style>
@@ -107,7 +107,15 @@
   .mapcard.cleared{border-color:var(--accent);color:var(--accent)}
   .dashbox .bar{height:4px;background:var(--line-soft)}
   .dashbox .bar i{display:block;height:4px;background:var(--accent);width:100%}
-  .dash-hint{font:9px/1.5 var(--mono);color:var(--faint);margin:4px 0 0}
+  .dash-hint{font:11px/1.5 var(--mono);color:var(--faint);margin:4px 0 0}
+  /* v9.4 移动端触屏提示与控件 */
+  span.touch-only,p.touch-only{display:none}
+  .touch-guide{display:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:7;background:rgba(18,21,27,.94);border:1px solid var(--accent);color:var(--ink);font:12px/1.5 var(--mono);padding:8px 12px;max-width:88%;text-align:center;pointer-events:none;transition:opacity .5s}
+  .touch-guide.fade{opacity:0}
+  .touch-controls{display:none;position:absolute;right:10px;bottom:16px;z-index:7;gap:8px;line-height:1}
+  .tbtn{min-width:66px;padding:11px 12px;background:rgba(18,21,27,.94);border:1px solid var(--line);color:var(--ink);font:13px/1 var(--mono);cursor:pointer;touch-action:manipulation}
+  .tbtn.primary{border-color:var(--accent);color:var(--accent)}
+  .tbtn:disabled{opacity:.5;cursor:not-allowed}
   .toasts{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;pointer-events:none;z-index:6;width:max-content;max-width:80%}
   .toast{background:rgba(18,21,27,.95);border:1px solid var(--accent);color:var(--ink);font:13px/1.3 var(--mono);padding:8px 14px;letter-spacing:.06em;transition:opacity .25s;animation:toastIn .25s ease-out}
   @keyframes toastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
@@ -130,6 +138,8 @@
   .opt-row{display:grid;grid-template-columns:140px 1fr 40px;gap:12px;align-items:center;margin-bottom:16px}
   .opt-row label{font:12px/1 var(--mono);color:var(--dim)}
   .opt-row output{font:12px/1 var(--mono);text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+  .opt-row select{background:var(--bg);border:1px solid var(--line);color:var(--ink);padding:8px 10px;font:13px/1 var(--mono);outline:none;cursor:pointer;width:100%}
+  .opt-row select:focus{border-color:var(--accent)}
   .about{font:13px/1.85 var(--sans);color:var(--dim);max-width:640px}
   .about h2{font:700 17px/1 var(--serif);color:var(--ink);margin:20px 0 8px}
   .about p{margin:0 0 10px}
@@ -164,6 +174,12 @@
     .side>.sect,.side>#clock,.side>#holdbox,.side>#teams,.side>#splittip,.side>.keys,.side>#terrainbox{grid-column:1/-1}
     .tag{margin-left:0;text-align:left;max-width:none}
     .opts .opt-row{grid-template-columns:110px 1fr 36px}
+    span.touch-only{display:inline}
+    p.touch-only{display:block}
+    span.desktop-only,p.desktop-only{display:none}
+    .touch-guide{display:block}
+    .touch-controls:not(.hidden){display:flex}
+    .toasts{top:56px} /* v9.4：避免里程碑 toast 与触屏引导条顶部重叠 */
   }
   @media(max-width:520px){
     .game-legend{grid-template-columns:1fr 1fr;gap:5px 8px}
@@ -253,10 +269,16 @@
           <canvas id="cv" width="1200" height="750" aria-label="液态战争战场"></canvas>
           <div class="countdown hidden" id="countdown"></div>
           <div class="toasts" id="toasts"></div>
+          <div class="touch-guide hidden" id="touch-guide">拖动战场瞄准 · 点「冲刺」加速 · 点「暂停」打开菜单</div>
+          <div class="touch-controls hidden" id="touch-controls">
+            <button class="tbtn" id="btn-touch-pause">暂停</button>
+            <button class="tbtn primary" id="btn-touch-dash">冲刺</button>
+          </div>
           <div class="pausebox hidden" id="pausebox">
             <h3>PAUSED</h3>
             <button class="btn" id="btn-resume">Resume</button>
             <div style="width:230px"><div class="opt-row" style="grid-template-columns:88px 1fr 30px;gap:8px;margin:0"><label>Cursor</label><input type="range" id="pause-cursor" min="1" max="8" step="1" value="4"><output id="pause-cursor-v">4</output></div></div>
+            <button class="btn" id="btn-pause-restart">Restart</button>
             <button class="btn" id="btn-leave">Leave Game</button>
           </div>
           <div class="resultbox hidden" id="resultbox">
@@ -293,10 +315,11 @@
           <div class="dashbox" id="dashbox">
             <p class="sect" style="margin-top:14px">Dash · 冲刺 <b id="dashlabel" style="float:right;color:var(--accent)">READY</b></p>
             <div class="bar"><i id="dashfill"></i></div>
-            <p class="dash-hint">Q 键 / 鼠标右键 · 光标加速 2.6×</p>
+            <p class="dash-hint"><span class="desktop-only">Q 键 / 鼠标右键 · 光标加速 2.6×</span><span class="touch-only">点战场右下「冲刺」按钮加速</span></p>
           </div>
           <p class="split-tip hidden" id="splittip">◈ 双光标分兵中 · Shift+点击移动副场 · F 键关闭</p>
-          <p class="keys"><b>鼠标 / 触摸</b> 指向目标<br><b>Shift+点击</b> 分兵第二路 · <b>F</b> 开关<br><b>WASD / ↑←↓→</b> 微调<br><b>Q / 右键</b> 冲刺 · <b>Esc / 空格</b> 暂停 · <b>R</b> 重开</p>
+          <p class="keys desktop-only"><b>鼠标 / 触摸</b> 指向目标<br><b>Shift+点击</b> 分兵第二路 · <b>F</b> 开关<br><b>WASD / ↑←↓→</b> 微调<br><b>Q / 右键</b> 冲刺 · <b>Esc / 空格</b> 暂停 · <b>R</b> 重开</p>
+          <p class="keys touch-only"><b>拖动战场</b> 瞄准目标<br><b>右下按钮</b> 冲刺 / 暂停<br><b>暂停菜单</b> 可重开或退出</p>
         </aside>
       </div>
     </section>
@@ -308,6 +331,8 @@
         <div class="opt-row"><label for="opt-music">Music Volume</label><input type="range" id="opt-music" min="0" max="100" step="1" value="0"><output id="opt-music-v">0</output></div>
         <div class="opt-row"><label for="opt-sfx">SFX Volume</label><input type="range" id="opt-sfx" min="0" max="100" step="1" value="0"><output id="opt-sfx-v">0</output></div>
         <div class="opt-row"><label for="opt-water">Water Volume</label><input type="range" id="opt-water" min="0" max="100" step="1" value="0"><output id="opt-water-v">0</output></div>
+        <div class="opt-row"><label for="opt-quality">Render Quality</label><select id="opt-quality"><option value="auto">Auto · 自适应</option><option value="high">High · 高清</option><option value="medium">Medium · 均衡</option><option value="low">Low · 省电</option></select><output id="opt-quality-v">auto</output></div>
+        <p class="note" id="quality-note">自适应会依据实时渲染耗时在高/中/省电之间自动切换；也可手动锁定档位。</p>
         <div class="actions"><button class="btn" id="btn-opts-back">← Back</button></div>
       </div>
     </section>
@@ -342,7 +367,7 @@
   </main>
 
   <footer>
-    <span data-build>v9.3.0 · 2026-12-02</span>
+    <span data-build>v9.4.0 · 2026-12-03</span>
     <span>LW5 战斗模型 · 12 方向梯度 · 确定性单测</span>
   </footer>
 </div>
@@ -1185,6 +1210,18 @@
   }
 
   var RENDER_SCALE = 6;
+  // v9.4 自适应渲染档位：超采样倍率与纯函数决策器。
+  // 三档 scale=6/4/3，渲染缓冲像素量 36/16/9，省电档较高清档降低 75% 像素填充。
+  var QUALITY_SCALES = { high:6, medium:4, low:3 };
+  var QUALITY_ORDER = ['high','medium','low'];
+  // 纯函数：根据平均帧渲染耗时(ms)给出下一档。固定档原样返回；auto 档慢则降级、快则升级，带迟滞避免抖动。
+  function chooseQuality(avgMs, mode, current) {
+    if (mode !== 'auto') return QUALITY_SCALES[mode] ? mode : 'high';
+    var i = QUALITY_ORDER.indexOf(current || 'high'); if (i < 0) i = 0;
+    if (avgMs > 12 && i < QUALITY_ORDER.length - 1) return QUALITY_ORDER[i + 1];
+    if (avgMs < 5 && i > 0) return QUALITY_ORDER[i - 1];
+    return current || 'high';
+  }
   function abgr(r, g, b) { return (255 << 24) | (b << 16) | (g << 8) | r; }
   function shade(hex, f) {
     var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
@@ -1281,7 +1318,8 @@
     judgeWinner:judgeWinner, strongholdOutcome:strongholdOutcome, createWorld:createWorld, step:step, renderField:renderField,
     teleport:teleport, checkMilestones:checkMilestones,
     NEUTRAL_TEAM:NEUTRAL_TEAM, AI_LEVELS:AI_LEVELS, AI_PERSONAS:AI_PERSONAS, PORTAL_DEFS:PORTAL_DEFS,
-    RENDER_SCALE:RENDER_SCALE, beadPalette:beadPalette, buildStaticBeads:buildStaticBeads, renderBeads:renderBeads, ring:ring, line:line
+    RENDER_SCALE:RENDER_SCALE, QUALITY_SCALES:QUALITY_SCALES, QUALITY_ORDER:QUALITY_ORDER, chooseQuality:chooseQuality,
+    beadPalette:beadPalette, buildStaticBeads:buildStaticBeads, renderBeads:renderBeads, ring:ring, line:line
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 /*LOGIC-END*/
@@ -1305,32 +1343,54 @@
   var setup = loadSetup();
   var audio = null;
   var countdownTimer = null;
+  // v9.4 自适应渲染状态
+  var currentQuality = opts.quality === 'auto' ? 'high' : opts.quality;
+  if (!L.QUALITY_SCALES[currentQuality]) currentQuality = 'high';
+  var drawSamples = [], lastQualitySwitch = 0;
+
+  // v9.4：按档位重建画布物理像素、ImageData 缓冲与静态背景缓存。
+  // CSS 上 canvas 宽高为 100%，物理像素变化只影响清晰度，不改变布局。
+  function applyScale(scale) {
+    SCALE = scale;
+    RW = (world ? world.gw : 200) * SCALE;
+    RH = (world ? world.gh : 125) * SCALE;
+    cv.width = RW; cv.height = RH;
+    img = ctx.createImageData(RW, RH);
+    buf32 = new Uint32Array(img.data.buffer);
+    staticBuf = world ? L.buildStaticBeads(world, SCALE) : null;
+    drawSamples = [];
+    lastQualitySwitch = performance.now();
+  }
+  applyScale(L.QUALITY_SCALES[currentQuality]);
 
   function loadOpts() {
     try {
       var s = JSON.parse(localStorage.getItem('lw2opts') || 'null') || {};
       // v9.0.2：音频默认关闭。旧存档若仍带旧默认值(50/70/15)视为未主动设置，一并归零；用户显式调过的值尊重保留
+      // v9.4：画质档位，默认 auto；旧存档无此字段自动补齐。
       return { cursor: s.cursor||4,
         music: s.music===undefined?0:(s.music===50?0:s.music),
         sfx: s.sfx===undefined?0:(s.sfx===70?0:s.sfx),
-        water: s.water===undefined?0:(s.water===15?0:s.water) };
-    } catch (e) { return { cursor:4, music:0, sfx:0, water:0 }; }
+        water: s.water===undefined?0:(s.water===15?0:s.water),
+        quality: s.quality || 'auto' };
+    } catch (e) { return { cursor:4, music:0, sfx:0, water:0, quality:'auto' }; }
   }
   function saveOpts() { try { localStorage.setItem('lw2opts', JSON.stringify(opts)); } catch (e) {} }
   // ===== v9 关卡闯关：12 关递进，进度存 localStorage =====
+  // v9.4 难度曲线：AI 等级 0→2、人格与战术逐步刁钻，中立/传送门/地形扰动分阶段引入，星级 1→5。
   var LEVEL_DEFS = [
-    {id:1, name:'初阵·开阔水域', map:'open',     teams:2, time:120, aiLevel:0, goal:'domination', desc:'吞并全部敌军'},
-    {id:2, name:'双柱之间',       map:'columns',  teams:3, time:150, aiLevel:0, goal:'domination', desc:'吞并全部敌军'},
-    {id:3, name:'限时突袭',       map:'classic',  teams:3, time:90,  aiLevel:0, goal:'majority',  desc:'90秒内占比过半'},
-    {id:4, name:'十字要塞',       map:'cross',    teams:4, time:150, aiLevel:1, goal:'domination', desc:'吞并全部敌军'},
-    {id:5, name:'回廊争夺',       map:'twin',     teams:4, time:150, aiLevel:1, goal:'majority',  desc:'时间到时占比过半'},
-    {id:6, name:'迷宫猎手',       map:'maze',     teams:4, time:180, aiLevel:1, goal:'domination', desc:'吞并全部敌军'},
-    {id:7, name:'螺旋推进',       map:'spiral',   teams:4, time:180, aiLevel:1, goal:'majority',  desc:'时间到时占比过半'},
-    {id:8, name:'靶心攻坚',       map:'rings',    teams:5, time:180, aiLevel:2, goal:'domination', desc:'吞并全部敌军'},
-    {id:9, name:'阔闸大战',       map:'lanes',    teams:5, time:180, aiLevel:2, goal:'majority',  desc:'时间到时占比过半'},
-    {id:10,name:'七队混战',       map:'plaza',    teams:6, time:200, aiLevel:2, goal:'majority',  desc:'时间到时占比过半'},
-    {id:11,name:'群岛远征',       map:'islands',  teams:6, time:200, aiLevel:2, goal:'domination', desc:'吞并全部敌军'},
-    {id:12,name:'终局·双子回廊', map:'bridges',  teams:6, time:210, aiLevel:2, goal:'domination', desc:'吞并全部敌军'}
+    {id:1, name:'初阵·开阔水域', map:'open',     teams:2, time:120, aiLevel:0, aiPersona:'classic',     tactic:'balanced', difficulty:1, neutral:false, portals:false, shuffleTerrain:false, goal:'domination', desc:'吞并全部敌军'},
+    {id:2, name:'双柱之间',       map:'columns',  teams:3, time:150, aiLevel:0, aiPersona:'classic',     tactic:'balanced', difficulty:1, neutral:false, portals:false, shuffleTerrain:false, goal:'domination', desc:'吞并全部敌军'},
+    {id:3, name:'限时突袭',       map:'classic',  teams:3, time:90,  aiLevel:0, aiPersona:'aggressive',  tactic:'assault',  difficulty:2, neutral:false, portals:false, shuffleTerrain:false, goal:'majority',  desc:'90秒内占比过半'},
+    {id:4, name:'十字要塞',       map:'cross',    teams:4, time:150, aiLevel:1, aiPersona:'defensive',   tactic:'fortress', difficulty:2, neutral:false, portals:false, shuffleTerrain:false, goal:'domination', desc:'吞并全部敌军'},
+    {id:5, name:'回廊争夺',       map:'twin',     teams:4, time:150, aiLevel:1, aiPersona:'opportunist', tactic:'balanced', difficulty:3, neutral:false, portals:true,  shuffleTerrain:false, goal:'majority',  desc:'时间到时占比过半'},
+    {id:6, name:'迷宫猎手',       map:'maze',     teams:4, time:180, aiLevel:1, aiPersona:'aggressive',  tactic:'swarm',    difficulty:3, neutral:false, portals:true,  shuffleTerrain:true,  goal:'domination', desc:'吞并全部敌军'},
+    {id:7, name:'螺旋推进',       map:'spiral',   teams:4, time:180, aiLevel:1, aiPersona:'classic',     tactic:'blitz',    difficulty:3, neutral:false, portals:true,  shuffleTerrain:false, goal:'majority',  desc:'时间到时占比过半'},
+    {id:8, name:'靶心攻坚',       map:'rings',    teams:5, time:180, aiLevel:2, aiPersona:'defensive',   tactic:'fortress', difficulty:4, neutral:true,  portals:false, shuffleTerrain:false, goal:'domination', desc:'吞并全部敌军'},
+    {id:9, name:'阔闸大战',       map:'lanes',    teams:5, time:180, aiLevel:2, aiPersona:'aggressive',  tactic:'assault',  difficulty:4, neutral:true,  portals:false, shuffleTerrain:true,  goal:'majority',  desc:'时间到时占比过半'},
+    {id:10,name:'七队混战',       map:'plaza',    teams:6, time:200, aiLevel:2, aiPersona:'opportunist', tactic:'swarm',    difficulty:4, neutral:true,  portals:false, shuffleTerrain:false, goal:'majority',  desc:'时间到时占比过半'},
+    {id:11,name:'群岛远征',       map:'islands',  teams:6, time:200, aiLevel:2, aiPersona:'aggressive',  tactic:'blitz',    difficulty:5, neutral:true,  portals:true,  shuffleTerrain:true,  goal:'domination', desc:'吞并全部敌军'},
+    {id:12,name:'终局·双子回廊', map:'bridges',  teams:6, time:210, aiLevel:2, aiPersona:'opportunist', tactic:'assault',  difficulty:5, neutral:true,  portals:true,  shuffleTerrain:true,  goal:'domination', desc:'吞并全部敌军'}
   ];
   var campaign = { unlocked:1, cleared:[] };
   function loadCampaign() {
@@ -1352,9 +1412,13 @@
     $('campaign-progress').textContent='已通关 '+campaign.cleared.length+' / '+LEVEL_DEFS.length+' 关 · 已解锁至第 '+campaign.unlocked+' 关';
     LEVEL_DEFS.forEach(function(Lv){
       var locked=Lv.id>campaign.unlocked, cleared=campaign.cleared.indexOf(Lv.id)>=0;
+      var persona=L.AI_PERSONAS.filter(function(p){return p.id===Lv.aiPersona;})[0];
+      var stars=''; for(var si=0;si<5;si++) stars += si<Lv.difficulty?'★':'☆';
       var card=document.createElement('div'); card.className='mapcard'+(locked?' locked':'')+(cleared?' cleared':'');
       card.innerHTML='<div style="font:20px/1.4 var(--mono);color:'+(locked?'#6b7280':(cleared?'#E8A33D':'#e5e7eb'))+'">'+Lv.id+'</div>'+
-        '<div>'+Lv.name+'</div><div style="font:12px/1.4 var(--mono);color:var(--dim)">'+Lv.desc+' · '+Lv.teams+'队 · '+fmt(Lv.time)+'</div>';
+        '<div>'+Lv.name+'</div>'+
+        '<div style="font:12px/1.4 var(--mono);color:var(--dim)">'+Lv.desc+' · '+Lv.teams+'队 · '+fmt(Lv.time)+'</div>'+
+        '<div style="font:12px/1.4 var(--mono);color:'+(Lv.difficulty>=4?'#E8A33D':'var(--accent)')+'">难度 '+stars+' · '+(persona?persona.name:'经典')+'</div>';
       if(!locked) card.onclick=function(){ startLevel(Lv.id); };
       box.appendChild(card);
     });
@@ -1362,8 +1426,14 @@
   function startLevel(id) {
     var Lv=LEVEL_DEFS.filter(function(x){return x.id===id;})[0]; if(!Lv) return;
     currentLevel=Lv;
-    setup.map=Lv.map; setup.mode='elimination'; setup.neutral=false; setup.portals=false;
-    setup.shuffleTerrain=false; setup.seedRandom=true; setup.aiLevel=Lv.aiLevel;
+    // v9.4：完整应用关卡难度曲线配置 —— AI 等级/人格、战术预设、玩法开关
+    setup.map=Lv.map; setup.mode='elimination';
+    setup.neutral=!!Lv.neutral; setup.portals=!!Lv.portals; setup.shuffleTerrain=!!Lv.shuffleTerrain;
+    setup.seedRandom=true; setup.aiLevel=Lv.aiLevel;
+    setup.aiPersona=Lv.aiPersona||'classic';
+    setup.tactic=Lv.tactic||'balanced';
+    var tac=L.TACTICS.filter(function(x){return x.id===setup.tactic;})[0];
+    if (tac) ['attack','defense','health','influence','army'].forEach(function(k){ setup.rules[k]=tac[k]; });
     setup.fixedSeed=20261127+Lv.id*7919;
     for(var i=0;i<6;i++) setup.modes[i]= i<Lv.teams ? (i===0?'human':'cpu') : 'off';
     saveSetup(); lastWasRandom=false; startGame(Lv.time);
@@ -1712,6 +1782,9 @@
       var pct=ready?100:(world.dash.active>0?100:(1-world.dash.cd/world.dash.cooldown)*100);
       $('dashfill').style.width=pct.toFixed(0)+'%';
       $('dashlabel').textContent=ready?'READY':(world.dash.active>0?'DASH!':Math.ceil(world.dash.cd)+'s');
+      // v9.4 移动端冲刺按钮同步冷却状态
+      var db=$('btn-touch-dash');
+      if (db) { db.disabled=!ready; db.textContent=ready?'冲刺':(world.dash.active>0?'冲刺中':Math.ceil(world.dash.cd)+'s'); }
     }
     var segs=$('share').children;
     for (var t=0;t<world.nTeams;t++) {
@@ -1730,6 +1803,14 @@
 
   // ===== 对局流程 =====
   var lastWasRandom = false; // 上一局是否由「随机对局」开启，决定 Play Again 是否重新随机
+  // v9.4 移动端触屏引导：开局显示数秒后淡出，不遮挡战斗
+  var touchGuideTimer = null;
+  function showTouchGuide() {
+    var g = $('touch-guide'); if (!g) return;
+    g.classList.remove('hidden'); g.classList.remove('fade');
+    if (touchGuideTimer) clearTimeout(touchGuideTimer);
+    touchGuideTimer = setTimeout(function(){ g.classList.add('fade'); }, 4200);
+  }
   function restart() {
     if (lastWasRandom) quickStart(true);
     else if (currentLevel) startLevel(currentLevel.id);
@@ -1761,7 +1842,9 @@
       cursorSpeed:opts.cursor, seed:seed, time:(customTime||180),
       aiLevel:setup.aiLevel, aiPersona:setup.aiPersona,
       neutral:setup.neutral, portals:setup.portals, shuffleTerrain:setup.shuffleTerrain });
-    staticBuf = L.buildStaticBeads(world, SCALE);
+    // v9.4：每局按画质档位重建缓冲；auto 档回到高清重新探测设备性能
+    currentQuality = (opts.quality !== 'auto' && L.QUALITY_SCALES[opts.quality]) ? opts.quality : 'high';
+    applyScale(L.QUALITY_SCALES[currentQuality]);
     // 按 setup 的颜色模式重映射队伍颜色标签（human 优先第 0 队）
     world.teams.forEach(function(tm,i){
       var src=order[i];
@@ -1776,12 +1859,19 @@
     $('holdbox').classList.toggle('hidden', setup.mode!=='stronghold');
     $('splittip').classList.add('hidden');
     show('view-game'); buildHud(); updateHud(); drawArena(); ensureAudio();
+    // v9.4：倒计时期间隐藏触屏控件，结束后显示并弹出一次触屏引导
+    var tc0=$('touch-controls'); if (tc0) tc0.classList.add('hidden');
+    var tg0=$('touch-guide'); if (tg0) { tg0.classList.add('hidden'); tg0.classList.remove('fade'); }
     var seq=['3','2','1','GO'], idx=0, cd=$('countdown');
     cd.classList.remove('hidden'); cd.textContent=seq[0]; sfx('tick');
     countdownTimer=setInterval(function(){
       idx++;
       if (idx<seq.length) { cd.textContent=seq[idx]; sfx(idx===3?'go':'tick'); }
-      else { clearInterval(countdownTimer); countdownTimer=null; cd.classList.add('hidden'); last=0; }
+      else {
+        clearInterval(countdownTimer); countdownTimer=null; cd.classList.add('hidden'); last=0;
+        var tc1=$('touch-controls'); if (tc1) tc1.classList.remove('hidden');
+        showTouchGuide();
+      }
     }, 620);
   }
   function endGame() {
@@ -1900,7 +1990,23 @@
         }
         if (world.result && world.result.over) endGame();
       }
+      var t0 = performance.now();
       drawArena();
+      // v9.4 自适应画质：采样真实渲染耗时，auto 档按纯函数决策器切换档位（带迟滞，避免来回抖动）
+      if (opts.quality === 'auto' && !paused && !finished && !countdownTimer) {
+        drawSamples.push(performance.now() - t0);
+        if (drawSamples.length >= 24) {
+          var qsum = 0;
+          for (var qi = 0; qi < drawSamples.length; qi++) qsum += drawSamples[qi];
+          var avgMs = qsum / drawSamples.length;
+          drawSamples = [];
+          var nextQ = L.chooseQuality(avgMs, 'auto', currentQuality);
+          if (nextQ !== currentQuality && performance.now() - lastQualitySwitch > 2500) {
+            currentQuality = nextQ;
+            applyScale(L.QUALITY_SCALES[nextQ]);
+          }
+        }
+      }
       if ((hudTick++ % 6)===0) updateHud();
     }
     requestAnimationFrame(frame);
@@ -1941,7 +2047,11 @@
   $('btn-about-back').onclick=function(){ show('view-menu'); };
   $('btn-start').onclick=function(){ lastWasRandom=false; startGame(); };
   $('btn-resume').onclick=function(){ togglePause(false); };
+  $('btn-pause-restart').onclick=function(){ togglePause(false); restart(); };
   $('btn-leave').onclick=function(){ togglePause(false); show('view-menu'); world=null; staticBuf=null; };
+  // v9.4 移动端触屏控件
+  $('btn-touch-dash').onclick=function(){ tryDash(); };
+  $('btn-touch-pause').onclick=function(){ togglePause(true); };
   $('btn-again').onclick=restart;
   $('btn-result-menu').onclick=function(){ show('view-menu'); world=null; staticBuf=null; };
   [['opt-cursor','cursor'],['opt-music','music'],['opt-sfx','sfx'],['opt-water','water']].forEach(function(p){
@@ -1949,6 +2059,15 @@
     el.value=opts[p[1]]; out.textContent=opts[p[1]];
     el.oninput=function(){ opts[p[1]]=Number(el.value); out.textContent=el.value; saveOpts(); applyVolumes(); if (world) world.cursorSpeed=opts.cursor; };
   });
+  // v9.4 画质档位绑定
+  var qEl = $('opt-quality'), qOut = $('opt-quality-v');
+  qEl.value = opts.quality; qOut.textContent = opts.quality;
+  qEl.onchange = function () {
+    opts.quality = this.value; qOut.textContent = this.value;
+    currentQuality = (opts.quality === 'auto') ? 'high' : opts.quality;
+    applyScale(L.QUALITY_SCALES[currentQuality]);
+    saveOpts(); if (world) drawArena();
+  };
   $('pause-cursor').value=opts.cursor; $('pause-cursor-v').textContent=opts.cursor;
   $('pause-cursor').oninput=function(){ opts.cursor=Number(this.value); $('pause-cursor-v').textContent=this.value; saveOpts(); if (world) world.cursorSpeed=opts.cursor; };
   document.addEventListener('pointerdown', function(){ ensureAudio(); }, { once:true });
@@ -1981,6 +2100,27 @@
       saveSetup(); return true;
     },
     dash:function(){ tryDash(); if(world) return {active:world.dash.active,cd:world.dash.cd}; return null; },
+    // v9.4 画质档位调试探针
+    qualityInfo:function(){ return { mode:opts.quality, current:currentQuality, scale:SCALE,
+      bufferPixels:buf32.length, samples:drawSamples.length,
+      canvas:[cv.width,cv.height] }; },
+    setQuality:function(mode){
+      if (mode !== 'auto' && !L.QUALITY_SCALES[mode]) return false;
+      opts.quality = mode; currentQuality = (mode==='auto'?'high':mode);
+      applyScale(L.QUALITY_SCALES[currentQuality]); saveOpts();
+      if (qEl) qEl.value = mode; if (qOut) qOut.textContent = mode;
+      if (world) drawArena();
+      return true;
+    },
+    // v9.4 触屏提示调试探针
+    touchInfo:function(){
+      var g=$('touch-guide'), c=$('touch-controls'), d=$('btn-touch-dash');
+      return { guide:g?{hidden:g.classList.contains('hidden'),fade:g.classList.contains('fade'),display:getComputedStyle(g).display}:null,
+        controls:c?{hidden:c.classList.contains('hidden'),display:getComputedStyle(c).display}:null,
+        dashLabel:d?d.textContent:null, dashDisabled:d?d.disabled:null,
+        touchHint:getComputedStyle(document.querySelector('.touch-only')||document.body).display };
+    },
+    showTouchGuide:showTouchGuide,
     getSeed:function(){ return window.__lwSeed || 0; },
     levels:LEVEL_DEFS,
     campaign:function(){ return {unlocked:campaign.unlocked,cleared:campaign.cleared.slice()}; },
