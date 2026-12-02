@@ -79,6 +79,18 @@ function buildPalette(){
 }
 buildPalette();
 
+// v9.1：部署在 NAS 隧道 /lw/ 下时自动连接同源 /lw/ws；
+// 也可在 URL 上显式写 ?ws=wss://host/path 覆盖，便于备用页或调试。
+function defaultServerUrl(){
+  try {
+    var q = new URLSearchParams(location.search).get('ws');
+    if (q) return q;
+  } catch (e) {}
+  var scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return scheme + '//' + location.host + '/lw/ws';
+}
+$('url').value = defaultServerUrl();
+
 function connect(url){
   try { ws=new WebSocket(url); } catch(e){ $('lobby-status').textContent='地址无效：'+e.message; return; }
   $('conn').textContent='连接中…';
