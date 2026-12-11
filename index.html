@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="build" content="v9.4.0 · 2026-12-03">
+<meta name="build" content="v9.5.0 · 2026-12-11">
 <link rel="icon" href="data:,">
 <title>液态战争 · LIQUID WAR.IO</title>
 <style>
@@ -287,6 +287,7 @@
             <div id="result-detail" style="font:13px/1.7 var(--mono);color:var(--dim);text-align:center"></div>
             <div class="stats-table" id="result-stats"></div>
             <p class="split-tip hidden" id="result-campaign"></p>
+            <button class="btn primary hidden" id="btn-next-level">下一关 →</button>
             <button class="btn" id="btn-again">Play Again</button>
             <button class="btn" id="btn-result-menu">Main Menu</button>
           </div>
@@ -367,7 +368,7 @@
   </main>
 
   <footer>
-    <span data-build>v9.4.0 · 2026-12-03</span>
+    <span data-build>v9.5.0 · 2026-12-11</span>
     <span>LW5 战斗模型 · 12 方向梯度 · 确定性单测</span>
   </footer>
 </div>
@@ -1856,6 +1857,7 @@
     paused=false; finished=false; acc=0; last=0;
     lastEvent=0; $('toasts').innerHTML='';
     $('pausebox').classList.add('hidden'); $('resultbox').classList.add('hidden');
+    var nb=$('btn-next-level'); if (nb) nb.classList.add('hidden');
     $('holdbox').classList.toggle('hidden', setup.mode!=='stronghold');
     $('splittip').classList.add('hidden');
     show('view-game'); buildHud(); updateHud(); drawArena(); ensureAudio();
@@ -1896,15 +1898,21 @@
       '<span>传送次数</span><b>'+world.stats.teleports+'</b>'+
       '<span>里程碑</span><b class="wide">'+msHtml+'</b>';
     var campBox=$('result-campaign'); campBox.classList.add('hidden');
+    var nextBtn=$('btn-next-level'); if (nextBtn) nextBtn.classList.add('hidden');
     if (currentLevel) {
       var winLv=goalMet(world,currentLevel);
       if (winLv && campaign.cleared.indexOf(currentLevel.id)<0) campaign.cleared.push(currentLevel.id);
-      if (winLv && campaign.unlocked<LEVEL_DEFS.length) campaign.unlocked=Math.max(campaign.unlocked,currentLevel.id+1);
+      if (winLv && campaign.unlocked<LEVEL_DEFS.length) campaign.unlocked=clamp(Math.max(campaign.unlocked,currentLevel.id+1),1,LEVEL_DEFS.length);
       saveCampaign();
       campBox.classList.remove('hidden');
       campBox.textContent=winLv
         ? ('◆ 第 '+currentLevel.id+' 关通过！'+(currentLevel.id<LEVEL_DEFS.length?('已解锁第 '+(currentLevel.id+1)+' 关'):'全部关卡通关'))
         : ('◆ 第 '+currentLevel.id+' 关未达标：'+currentLevel.desc+'。可再次挑战。');
+      // v9.5：达标且存在下一关时，结算页显示直达下一关按钮
+      if (nextBtn && winLv && currentLevel.id<LEVEL_DEFS.length) {
+        var nx=LEVEL_DEFS.filter(function(x){return x.id===currentLevel.id+1;})[0];
+        if (nx) { nextBtn.textContent='下一关 · '+nx.id+' '+nx.name+' →'; nextBtn.classList.remove('hidden'); }
+      }
     }
     $('resultbox').classList.remove('hidden');
     sfx(r.winner===0?'win':'lose');
@@ -2052,6 +2060,10 @@
   // v9.4 移动端触屏控件
   $('btn-touch-dash').onclick=function(){ tryDash(); };
   $('btn-touch-pause').onclick=function(){ togglePause(true); };
+  $('btn-next-level').onclick=function(){
+    if (!currentLevel || currentLevel.id>=LEVEL_DEFS.length) return;
+    startLevel(currentLevel.id+1);
+  };
   $('btn-again').onclick=restart;
   $('btn-result-menu').onclick=function(){ show('view-menu'); world=null; staticBuf=null; };
   [['opt-cursor','cursor'],['opt-music','music'],['opt-sfx','sfx'],['opt-water','water']].forEach(function(p){
@@ -2125,6 +2137,11 @@
     levels:LEVEL_DEFS,
     campaign:function(){ return {unlocked:campaign.unlocked,cleared:campaign.cleared.slice()}; },
     startLevel:startLevel,
+    nextLevelInfo:function(){
+      var b=$('btn-next-level');
+      return {hidden:b?b.classList.contains('hidden'):null, label:b?b.textContent:null,
+        current:currentLevel?currentLevel.id:null, unlocked:campaign.unlocked};
+    },
     clearedCount:function(){ return campaign.cleared.length; },
     applyTactic:function(id){ var p=L.TACTICS.filter(function(x){return x.id===id;})[0]; if(!p)return false; setup.tactic=id; ['attack','defense','health','influence','army'].forEach(function(k){setup.rules[k]=p[k];}); saveSetup(); return true; }
   };
