@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="build" content="v9.5.0 · 2026-12-11">
+<meta name="build" content="v9.5.1 · 2026-12-11">
 <link rel="icon" href="data:,">
 <title>液态战争 · LIQUID WAR.IO</title>
 <style>
@@ -29,7 +29,7 @@
   header{border-bottom:1px solid var(--line);padding-bottom:12px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
   h1{font:700 30px/1 var(--serif);letter-spacing:.06em;margin:0}
   h1 small{font:12px/1 var(--mono);letter-spacing:.24em;color:var(--dim);display:block;margin-top:7px}
-  .tag{font:13px/1.5 var(--mono);color:var(--dim);margin-left:auto;text-align:right;max-width:42ch}
+  .tag{font:13px/1.5 var(--mono);color:var(--dim);margin-left:auto;text-align:right;max-width:400px;white-space:nowrap}
   main{flex:1;display:flex;align-items:center;justify-content:center;padding:22px 0}
   .view{width:100%;max-width:1500px}
   .panel{border:1px solid var(--line);background:var(--panel);padding:22px 24px}
@@ -172,7 +172,7 @@
     .gamewrap{grid-template-columns:1fr;gap:10px}
     .side{border-left:0;border-top:1px solid var(--line);padding:12px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start}
     .side>.sect,.side>#clock,.side>#holdbox,.side>#teams,.side>#splittip,.side>.keys,.side>#terrainbox{grid-column:1/-1}
-    .tag{margin-left:0;text-align:left;max-width:none}
+    .tag{margin-left:0;text-align:left;max-width:none;white-space:normal}
     .opts .opt-row{grid-template-columns:110px 1fr 36px}
     span.touch-only{display:inline}
     p.touch-only{display:block}
@@ -368,7 +368,7 @@
   </main>
 
   <footer>
-    <span data-build>v9.5.0 · 2026-12-11</span>
+    <span data-build>v9.5.1 · 2026-12-11</span>
     <span>LW5 战斗模型 · 12 方向梯度 · 确定性单测</span>
   </footer>
 </div>
